@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, WifiOff } from 'lucide-react';
+import { useOnlineStatus } from '../hooks/useOnlineStatus.ts';
 
 interface RunOptions {
   /** Minimum visible duration in ms so fast local/IndexedDB writes still show clear feedback. */
@@ -24,6 +25,7 @@ export const ActionLoadingProvider: React.FC<{ children: React.ReactNode }> = ({
   const [label, setLabel] = useState('Chargement des données…');
   const [activeCount, setActiveCount] = useState(0);
   const countRef = useRef(0);
+  const isOnline = useOnlineStatus();
 
   const runWithLoading = useCallback(
     async <T,>(
@@ -80,13 +82,25 @@ export const ActionLoadingProvider: React.FC<{ children: React.ReactNode }> = ({
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4"
         >
           <div className="w-full max-w-xs rounded-2xl bg-white dark:bg-[#1B1C1E] border border-[#C3C6CE]/70 dark:border-[#43474D] px-6 py-5 shadow-xl flex flex-col items-center text-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#EAF6F1] dark:bg-[#002E21] flex items-center justify-center">
-              <Loader2 className="w-5 h-5 animate-spin text-[#1B7A5E] dark:text-[#81D7B6]" />
+            <div
+              className={`w-11 h-11 rounded-xl flex items-center justify-center ${
+                isOnline
+                  ? 'bg-[#EAF6F1] dark:bg-[#002E21]'
+                  : 'bg-[#FFEFD6] dark:bg-[#8A6400]/30'
+              }`}
+            >
+              {isOnline ? (
+                <Loader2 className="w-5 h-5 animate-spin text-[#1B7A5E] dark:text-[#81D7B6]" />
+              ) : (
+                <WifiOff className="w-5 h-5 text-[#7B5900] dark:text-[#FFE9C6]" />
+              )}
             </div>
             <div className="space-y-1">
               <p className="text-sm font-semibold text-[#0F2942] dark:text-white">{label}</p>
               <p className="text-xs text-[#74777E] dark:text-[#8D9198]">
-                Veuillez patienter un instant…
+                {isOnline
+                  ? 'Veuillez patienter un instant…'
+                  : 'Enregistrement en local · synchro au retour d’internet.'}
               </p>
             </div>
           </div>

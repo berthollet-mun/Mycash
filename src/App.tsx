@@ -3,14 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   BarChart3,
+  Bell,
+  CalendarClock,
   CheckCircle2,
   HandCoins,
   Home,
   List,
+  Lock,
   LogOut,
   Monitor,
   Moon,
@@ -22,10 +25,12 @@ import {
   X,
 } from 'lucide-react';
 import { useActionLoading } from './components/ActionLoadingProvider.tsx';
+import { AppLockScreen } from './components/AppLockScreen.tsx';
 import { AuthLanding } from './components/AuthLanding.tsx';
 import { OnboardingFlow } from './components/OnboardingFlow.tsx';
 import { QuickAddModal, QuickAddTab } from './components/QuickAddModal.tsx';
 import { ActivitiesView } from './components/views/ActivitiesView.tsx';
+import { BillsView } from './components/views/BillsView.tsx';
 import { BudgetsView } from './components/views/BudgetsView.tsx';
 import { DebtsView } from './components/views/DebtsView.tsx';
 import { HomeView } from './components/views/HomeView.tsx';
@@ -33,6 +38,15 @@ import { ReportsView } from './components/views/ReportsView.tsx';
 import { SettingsView } from './components/views/SettingsView.tsx';
 import { WalletsView } from './components/views/WalletsView.tsx';
 import { Button, ConfirmModal, OfflineIndicator, PWAInstallButton } from './components/ui/Primitives.tsx';
+import { formatDateFr, todayGomaDateKey } from './domain/dates.ts';
+import { formatMoney } from './domain/money.ts';
+import {
+  BillNotificationPrefs,
+  getUpcomingRecurringBills,
+  loadBillNotificationPrefs,
+  maybeSendUpcomingBillNotifications,
+  saveBillNotificationPrefs,
+} from './domain/recurring.ts';
 import { ThemePreference } from './domain/types.ts';
 import {
   initAuth,
@@ -41,10 +55,21 @@ import {
   signOutSafely,
   testConnection,
 } from './firebase/firebase.ts';
+import { useOnlineStatus } from './hooks/useOnlineStatus.ts';
 import { useTheme } from './hooks/useTheme.ts';
+import {
+  AppLockConfig,
+  clearAppLock,
+  clearLastBackgroundAt,
+  loadAppLock,
+  saveLastBackgroundAt,
+  shouldAutoLock,
+} from './services/appLock.ts';
 import {
   UserFinancialSnapshot,
   ensureUserProfile,
+  markRecurringPaidAndAdvance,
+  subscribeOfflineQueuedWrites,
   subscribeUserData,
   updateSettings,
 } from './services/db.ts';
@@ -55,6 +80,7 @@ type AppView =
   | 'wallets'
   | 'debts'
   | 'budgets'
+  | 'bills'
   | 'reports'
   | 'settings';
 
@@ -69,6 +95,7 @@ const NAV_ITEMS: Array<{
   { id: 'wallets', label: 'Portefeuilles', shortLabel: 'Comptes', icon: WalletIcon },
   { id: 'debts', label: 'Dettes & Créances', shortLabel: 'Dettes', icon: HandCoins },
   { id: 'budgets', label: 'Budgets & Épargne', shortLabel: 'Budgets', icon: Target },
+  { id: 'bills', label: 'Factures & Échéances', shortLabel: 'Factures', icon: CalendarClock },
   { id: 'reports', label: 'Rapports', shortLabel: 'Rapports', icon: BarChart3 },
   { id: 'settings', label: 'Paramètres', shortLabel: 'Profil', icon: Settings },
 ];
@@ -79,6 +106,7 @@ const VIEW_TITLES: Record<AppView, string> = {
   wallets: 'Portefeuilles',
   debts: 'Dettes & Créances',
   budgets: 'Budgets & Épargne',
+  bills: 'Factures & Échéances',
   reports: 'Rapports & Exports',
   settings: 'Paramètres',
 };
@@ -100,6 +128,7 @@ function createEmptySnapshot(): UserFinancialSnapshot {
     recurringTemplates: [],
     auditLogs: [],
     pendingTxIds: new Set<string>(),
+    pendingSyncCount: 0,
   };
 }
 
@@ -140,6 +169,20 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  const [queuedWrites, setQueuedWrites] = useState(0);
+  const prevPendingRef = useRef(0);
+  const isOnline = useOnlineStatus();
+
+  const [appLockConfig, setAppLockConfig] = useState<AppLockConfig | null>(null);
+  const [isAppLocked, setIsAppLocked] = useState(false);
+
+  const [billNotifPrefs, setBillNotifPrefs] = useState<BillNotificationPrefs>({
+    enabled: false,
+    leadDays: 7,
+  });
+  const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
   const { runWithLoading } = useActionLoading();
   const { theme, setTheme } = useTheme(snapshot.settings?.theme ?? 'system');
 
@@ -162,9 +205,10 @@ export default function App() {
     };
   }, []);
 
-  // Non-blocking startup connectivity check
+  // Non-blocking startup connectivity check & local offline write queue tracker
   useEffect(() => {
     testConnection().catch(() => undefined);
+    return subscribeOfflineQueuedWrites(setQueuedWrites);
   }, []);
 
   // Auth listener
@@ -176,10 +220,43 @@ export default function App() {
         setSnapshot(createEmptySnapshot());
         setActiveView('home');
         setQuickAddOpen(false);
+        setAppLockConfig(null);
+        setIsAppLocked(false);
+        setNotifPopoverOpen(false);
+      } else {
+        const cfg = loadAppLock(nextUser.uid);
+        setAppLockConfig(cfg);
+        setIsAppLocked(Boolean(cfg?.enabled));
+        setBillNotifPrefs(loadBillNotificationPrefs(nextUser.uid));
       }
     });
     return unsubscribe;
   }, []);
+
+  // Auto-lock when returning from background according to user's timeout setting
+  useEffect(() => {
+    if (!user || !appLockConfig?.enabled) return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        saveLastBackgroundAt(user.uid);
+      } else if (document.visibilityState === 'visible') {
+        if (shouldAutoLock(user.uid, appLockConfig.autoLockMinutes)) {
+          setQuickAddOpen(false);
+          setIsAppLocked(true);
+        }
+        clearLastBackgroundAt(user.uid);
+      }
+    };
+    const onPageHide = () => {
+      saveLastBackgroundAt(user.uid);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [user, appLockConfig]);
 
   // Ensure profile + live Firestore subscription isolated strictly per UID
   useEffect(() => {
@@ -203,7 +280,7 @@ export default function App() {
         if (cancelled) return;
         setSnapshot((prev) => ({ ...prev, profile }));
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && (typeof navigator === 'undefined' || navigator.onLine)) {
           showToast(formatErrorMessage(err));
         }
       } finally {
@@ -275,6 +352,7 @@ export default function App() {
 
   const handleSignOut = useCallback(
     async (purgeCache: boolean) => {
+      const currentUid = user?.uid;
       try {
         await runWithLoading(
           purgeCache ? 'Déconnexion et purge du cache local…' : 'Déconnexion en cours…',
@@ -282,6 +360,11 @@ export default function App() {
             await signOutSafely(purgeCache);
           }
         );
+        if (purgeCache && currentUid) {
+          clearAppLock(currentUid);
+        }
+        setAppLockConfig(null);
+        setIsAppLocked(false);
         setSnapshot(createEmptySnapshot());
         setUser(null);
         setActiveView('home');
@@ -293,8 +376,33 @@ export default function App() {
         showToast(formatErrorMessage(err));
       }
     },
-    [runWithLoading, showToast]
+    [runWithLoading, showToast, user?.uid]
   );
+
+  const handleForgotPinSignOut = useCallback(async () => {
+    const currentUid = user?.uid;
+    try {
+      await signOutSafely(false);
+      if (currentUid) {
+        clearAppLock(currentUid);
+      }
+      setAppLockConfig(null);
+      setIsAppLocked(false);
+      setSnapshot(createEmptySnapshot());
+      setUser(null);
+      setActiveView('home');
+      setQuickAddOpen(false);
+      showToast('Déconnecté. Le verrouillage local a été réinitialisé.');
+    } catch (err) {
+      showToast(formatErrorMessage(err));
+    }
+  }, [user?.uid, showToast]);
+
+  const handleLockNow = useCallback(() => {
+    if (!appLockConfig?.enabled) return;
+    setQuickAddOpen(false);
+    setIsAppLocked(true);
+  }, [appLockConfig]);
 
   const openQuickAdd = useCallback((tab: QuickAddTab) => {
     setQuickAddTab(tab);
@@ -319,7 +427,55 @@ export default function App() {
   const themeLabel =
     theme === 'dark' ? 'Thème sombre' : theme === 'light' ? 'Thème clair' : 'Thème système';
 
-  const pendingCount = snapshot.pendingTxIds.size;
+  const pendingCount = Math.max(snapshot.pendingSyncCount, queuedWrites);
+
+  const todayKey = todayGomaDateKey();
+  const upcomingBills = useMemo(
+    () => getUpcomingRecurringBills(snapshot.recurringTemplates, todayKey, billNotifPrefs.leadDays),
+    [snapshot.recurringTemplates, todayKey, billNotifPrefs.leadDays]
+  );
+
+  // Opt-in browser notification check (at most once per bill/day)
+  useEffect(() => {
+    if (!user || isAppLocked || !billNotifPrefs.enabled || upcomingBills.length === 0) return;
+    maybeSendUpcomingBillNotifications(user.uid, upcomingBills, todayKey);
+  }, [user, isAppLocked, billNotifPrefs.enabled, upcomingBills, todayKey]);
+
+  // Close notification popover on outside click / Escape
+  useEffect(() => {
+    if (!notifPopoverOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifPopoverOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotifPopoverOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [notifPopoverOpen]);
+
+  const handleBillNotifPrefsChange = useCallback(
+    (next: BillNotificationPrefs) => {
+      setBillNotifPrefs(next);
+      if (user) saveBillNotificationPrefs(user.uid, next);
+    },
+    [user]
+  );
+
+  // Confirm to the user once queued offline writes finish syncing back online
+  useEffect(() => {
+    const prev = prevPendingRef.current;
+    prevPendingRef.current = pendingCount;
+    if (user && isOnline && prev > 0 && pendingCount === 0) {
+      showToast('Synchronisation terminée : toutes vos opérations locales sont sauvegardées.');
+    }
+  }, [pendingCount, isOnline, user, showToast]);
 
   // Loading state while auth initializes
   if (!authReady || (user && profileLoading && !snapshot.profile)) {
@@ -344,6 +500,21 @@ export default function App() {
     );
   }
 
+  // Device-level PIN / biometric privacy lock gate (mounts before any financial amounts)
+  if (appLockConfig?.enabled && isAppLocked) {
+    return (
+      <AppLockScreen
+        config={appLockConfig}
+        ownerName={snapshot.profile?.displayName || user.displayName || 'Utilisateur'}
+        onUnlock={() => {
+          clearLastBackgroundAt(user.uid);
+          setIsAppLocked(false);
+        }}
+        onForgotResetSignOut={handleForgotPinSignOut}
+      />
+    );
+  }
+
   // First-time onboarding
   if (snapshot.profile && !snapshot.profile.onboardingCompleted) {
     return (
@@ -363,7 +534,7 @@ export default function App() {
   const displayCurrencyMode = snapshot.settings?.displayCurrencyMode ?? 'separate';
   const overdraftPolicy = snapshot.settings?.overdraftPolicy ?? 'warn';
 
-  const secondaryMobileViews: AppView[] = ['wallets', 'debts', 'budgets'];
+  const secondaryMobileViews: AppView[] = ['wallets', 'debts', 'budgets', 'bills'];
 
   return (
     <div className="min-h-[100dvh] bg-[#FAF9FB] dark:bg-[#121315] text-[#1B1C1E] dark:text-[#E3E2E4] flex mc-page-shell">
@@ -456,6 +627,104 @@ export default function App() {
               <div className="hidden sm:block">
                 <OfflineIndicator pendingCount={pendingCount} />
               </div>
+              <div ref={notifRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifPopoverOpen((open) => !open)}
+                  aria-label="Notifications d’échéances"
+                  title="Échéances à venir"
+                  className="relative min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-[#C3C6CE]/80 dark:border-[#43474D] bg-white dark:bg-[#1B1C1E] text-[#43474D] dark:text-[#C3C6CE] hover:bg-[#F5F3F5] dark:hover:bg-[#292A2C] cursor-pointer mc-press"
+                >
+                  <Bell className="w-4 h-4" />
+                  {upcomingBills.length > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#BA1A1A] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-xs mc-pill-active">
+                      {upcomingBills.length > 9 ? '9+' : upcomingBills.length}
+                    </span>
+                  )}
+                </button>
+
+                {notifPopoverOpen && (
+                  <div className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-80 rounded-2xl bg-white dark:bg-[#1B1C1E] border border-[#C3C6CE]/70 dark:border-[#43474D] shadow-xl p-3 z-50 mc-fade-in">
+                    <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#EFEDF0] dark:border-[#292A2C]">
+                      <p className="text-xs font-bold text-[#0F2942] dark:text-white">
+                        Échéances à venir ({billNotifPrefs.leadDays} j)
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotifPopoverOpen(false);
+                          navigateTo('bills');
+                        }}
+                        className="text-[11px] font-semibold text-[#1B7A5E] dark:text-[#81D7B6] hover:underline cursor-pointer"
+                      >
+                        Gérer
+                      </button>
+                    </div>
+
+                    {upcomingBills.length === 0 ? (
+                      <p className="text-xs text-[#74777E] dark:text-[#8D9198] py-4 text-center">
+                        Aucune facture urgente sur les {billNotifPrefs.leadDays} prochains jours.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                        {upcomingBills.slice(0, 6).map(({ template: tpl, due }) => (
+                          <li
+                            key={tpl.id}
+                            className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#FAF9FB] dark:bg-[#121315] border border-[#EFEDF0] dark:border-[#292A2C]"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[#0F2942] dark:text-white truncate">
+                                {tpl.title}
+                              </p>
+                              <p
+                                className={`text-[11px] truncate ${
+                                  due.status === 'overdue'
+                                    ? 'text-[#BA1A1A] dark:text-[#FFB4AB] font-medium'
+                                    : 'text-[#74777E] dark:text-[#8D9198]'
+                                }`}
+                              >
+                                {due.label} · {formatMoney(tpl.amountMinor, tpl.currency)}
+                              </p>
+                            </div>
+                            <Button
+                              variant="emerald"
+                              size="sm"
+                              onClick={async () => {
+                                setNotifPopoverOpen(false);
+                                try {
+                                  const res = await runWithLoading(
+                                    `Validation de « ${tpl.title} »…`,
+                                    () => markRecurringPaidAndAdvance(user.uid, tpl, todayKey)
+                                  );
+                                  showToast(
+                                    `« ${tpl.title} » enregistré · prochaine : ${formatDateFr(res.nextDate)}.`
+                                  );
+                                } catch (err) {
+                                  showToast(formatErrorMessage(err));
+                                }
+                              }}
+                              className="shrink-0"
+                            >
+                              {tpl.kind === 'income' ? 'Encaisser' : 'Payer'}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+              {appLockConfig?.enabled && (
+                <button
+                  type="button"
+                  onClick={handleLockNow}
+                  aria-label="Verrouiller MyCash"
+                  title="Verrouiller MyCash"
+                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-[#C3C6CE]/80 dark:border-[#43474D] bg-white dark:bg-[#1B1C1E] text-[#43474D] dark:text-[#C3C6CE] hover:bg-[#F5F3F5] dark:hover:bg-[#292A2C] cursor-pointer mc-press"
+                >
+                  <Lock className="w-4 h-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={cycleTheme}
@@ -574,6 +843,18 @@ export default function App() {
             />
           )}
 
+          {activeView === 'bills' && (
+            <BillsView
+              uid={user.uid}
+              recurringTemplates={snapshot.recurringTemplates}
+              wallets={snapshot.wallets}
+              categories={snapshot.categories}
+              notifPrefs={billNotifPrefs}
+              onNotifPrefsChange={handleBillNotifPrefsChange}
+              onToast={showToast}
+            />
+          )}
+
           {activeView === 'reports' && (
             <ReportsView
               ownerName={ownerName}
@@ -603,6 +884,9 @@ export default function App() {
               recurringTemplates={snapshot.recurringTemplates}
               theme={theme}
               pendingCount={pendingCount}
+              appLockConfig={appLockConfig}
+              onAppLockChange={setAppLockConfig}
+              onLockNow={handleLockNow}
               onThemeChange={setTheme}
               onSignOut={handleSignOut}
               onToast={showToast}

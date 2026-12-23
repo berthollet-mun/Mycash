@@ -26,7 +26,9 @@ import {
   updateProfile,
   updateSettings,
 } from '../../services/db.ts';
+import { AppLockConfig } from '../../services/appLock.ts';
 import { useActionLoading } from '../ActionLoadingProvider.tsx';
+import { SecurityLockCard } from '../settings/SecurityLockCard.tsx';
 import {
   Button,
   Card,
@@ -48,6 +50,9 @@ interface Props {
   recurringTemplates: RecurringTemplate[];
   theme: ThemePreference;
   pendingCount: number;
+  appLockConfig: AppLockConfig | null;
+  onAppLockChange: (next: AppLockConfig | null) => void;
+  onLockNow: () => void;
   onThemeChange: (t: ThemePreference) => void;
   onSignOut: (purgeCache: boolean) => Promise<void>;
   onToast: (msg: string) => void;
@@ -64,6 +69,9 @@ export const SettingsView: React.FC<Props> = ({
   recurringTemplates,
   theme,
   pendingCount,
+  appLockConfig,
+  onAppLockChange,
+  onLockNow,
   onThemeChange,
   onSignOut,
   onToast,
@@ -403,6 +411,16 @@ export const SettingsView: React.FC<Props> = ({
           </ul>
         </Card>
       </div>
+
+      {/* App Lock (PIN / Biometrics) */}
+      <SecurityLockCard
+        uid={uid}
+        ownerName={profile?.displayName || userEmail}
+        config={appLockConfig}
+        onConfigChange={onAppLockChange}
+        onLockNow={onLockNow}
+        onToast={onToast}
+      />
 
       {/* Backup & Restore */}
       <Card className="p-5 space-y-3">

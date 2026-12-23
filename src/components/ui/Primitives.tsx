@@ -295,13 +295,22 @@ export const OfflineIndicator: React.FC<{ pendingCount: number }> = ({ pendingCo
   return (
     <div
       role="status"
-      className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FFEFD6] dark:bg-[#8A6400]/30 text-[#7B5900] dark:text-[#FFE9C6] text-xs font-medium"
+      aria-live="polite"
+      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium min-w-0 max-w-full ${
+        !isOnline
+          ? 'bg-[#FFEFD6] dark:bg-[#8A6400]/30 text-[#7B5900] dark:text-[#FFE9C6]'
+          : 'bg-[#EAF6F1] dark:bg-[#002E21]/70 text-[#1B7A5E] dark:text-[#81D7B6]'
+      }`}
     >
-      <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>
+      {!isOnline ? (
+        <WifiOff className="w-3.5 h-3.5 shrink-0" />
+      ) : (
+        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+      )}
+      <span className="truncate">
         {!isOnline
-          ? `Mode hors ligne${pendingCount > 0 ? ` · ${pendingCount} opération(s) en attente` : ' · cache local actif'}`
-          : `${pendingCount} opération(s) en cours de synchronisation`}
+          ? `Mode hors ligne${pendingCount > 0 ? ` · ${pendingCount} en attente de synchro` : ' · enregistrement local actif'}`
+          : `Synchronisation de ${pendingCount} opération(s)…`}
       </span>
     </div>
   );

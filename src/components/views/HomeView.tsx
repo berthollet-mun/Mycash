@@ -41,7 +41,11 @@ import {
   Transaction,
   Wallet,
 } from '../../domain/types.ts';
-import { createTransaction } from '../../services/db.ts';
+import {
+  getDueStatus,
+  getUpcomingRecurringBills,
+} from '../../domain/recurring.ts';
+import { markRecurringPaidAndAdvance } from '../../services/db.ts';
 import { useActionLoading } from '../ActionLoadingProvider.tsx';
 import { Button, Card, EmptyState } from '../ui/Primitives.tsx';
 import { QuickAddTab } from '../QuickAddModal.tsx';
@@ -59,7 +63,7 @@ interface Props {
   pendingTxIds: Set<string>;
   displayCurrencyMode: DisplayCurrencyMode;
   onQuickAdd: (tab: QuickAddTab) => void;
-  onNavigate: (view: 'activities' | 'wallets' | 'debts' | 'budgets' | 'reports') => void;
+  onNavigate: (view: 'activities' | 'wallets' | 'debts' | 'budgets' | 'bills' | 'reports') => void;
   onToast: (msg: string) => void;
 }
 
@@ -144,21 +148,29 @@ export const HomeView: React.FC<Props> = ({
     return { currency: 'CDF' as const, totalMinor: totalCdf };
   }, [confirmedTotals, latestRate, displayCurrencyMode]);
 
+  const upcomingBills = useMemo(
+    () => getUpcomingRecurringBills(recurringTemplates, today, 7),
+    [recurringTemplates, today]
+  );
+
+  const scheduledPreview = useMemo(() => {
+    if (upcomingBills.length > 0) return upcomingBills.slice(0, 4);
+    return recurringTemplates
+      .filter((t) => !t.archived)
+      .sort((a, b) => a.nextDate.localeCompare(b.nextDate))
+      .slice(0, 4)
+      .map((template) => ({
+        template,
+        due: getDueStatus(template.nextDate, today, 7),
+      }));
+  }, [upcomingBills, recurringTemplates, today]);
+
   const applyTemplate = async (tpl: RecurringTemplate) => {
     try {
-      await runWithLoading(`Enregistrement de « ${tpl.title} »…`, () =>
-        createTransaction(uid, {
-          kind: tpl.kind,
-          amountMinor: tpl.amountMinor,
-          currency: tpl.currency,
-          walletId: tpl.walletId,
-          categoryId: tpl.categoryId,
-          scope: tpl.scope,
-          note: `${tpl.title}${tpl.note ? ` — ${tpl.note}` : ''}`,
-          effectiveDate: today,
-        })
+      const res = await runWithLoading(`Enregistrement de « ${tpl.title} »…`, () =>
+        markRecurringPaidAndAdvance(uid, tpl, today)
       );
-      onToast(`Modèle « ${tpl.title} » enregistré pour aujourd’hui.`);
+      onToast(`« ${tpl.title} » enregistré · prochaine échéance : ${formatDateFr(res.nextDate)}.`);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Erreur lors de la création.');
     }
@@ -390,28 +402,58 @@ export const HomeView: React.FC<Props> = ({
         </Card>
       </div>
 
-      {/* Recurring templates quick apply */}
-      {recurringTemplates.filter((t) => !t.archived).length > 0 && (
-        <Card className="p-5">
-          <div className="flex items-center gap-2 mb-3">
-            <Repeat className="w-4 h-4 text-[#0F2942] dark:text-[#B0C9E8]" />
-            <h2 className="text-sm font-bold text-[#0F2942] dark:text-white">
-              Modèles d’opérations récurrentes
-            </h2>
+      {/* Upcoming recurring bills & reminders */}
+      {scheduledPreview.length > 0 && (
+        <Card className="p-4 sm:p-5 mc-card-pad">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <Repeat className="w-4 h-4 text-[#0F2942] dark:text-[#B0C9E8] shrink-0" />
+              <h2 className="text-sm font-bold text-[#0F2942] dark:text-white truncate">
+                {upcomingBills.length > 0
+                  ? `Échéances à venir (${upcomingBills.length})`
+                  : 'Prochaines factures planifiées'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('bills')}
+              className="text-xs font-semibold text-[#1B7A5E] dark:text-[#81D7B6] hover:underline cursor-pointer shrink-0"
+            >
+              Gérer tout
+            </button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {recurringTemplates
-              .filter((t) => !t.archived)
-              .map((tpl) => (
-                <button
-                  key={tpl.id}
-                  type="button"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {scheduledPreview.map(({ template: tpl, due }) => (
+              <div
+                key={tpl.id}
+                className="flex items-center justify-between gap-2 p-3 rounded-xl border border-[#EFEDF0] dark:border-[#292A2C] bg-[#FAF9FB] dark:bg-[#121315] min-w-0"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#0F2942] dark:text-white truncate">
+                    {tpl.title}
+                  </p>
+                  <p
+                    className={`text-[11px] font-medium truncate mt-0.5 ${
+                      due.status === 'overdue'
+                        ? 'text-[#BA1A1A] dark:text-[#FFB4AB]'
+                        : due.status === 'today'
+                        ? 'text-[#7B5900] dark:text-[#FFE9C6]'
+                        : 'text-[#74777E] dark:text-[#8D9198]'
+                    }`}
+                  >
+                    {due.label} · {formatMoney(tpl.amountMinor, tpl.currency)}
+                  </p>
+                </div>
+                <Button
+                  variant={due.isUrgent ? 'emerald' : 'secondary'}
+                  size="sm"
                   onClick={() => applyTemplate(tpl)}
-                  className="px-3 py-2 rounded-xl border border-[#C3C6CE] dark:border-[#43474D] text-xs font-medium hover:bg-[#F5F3F5] dark:hover:bg-[#292A2C] cursor-pointer tabular-nums mc-press"
+                  className="shrink-0"
                 >
-                  {tpl.title} · {formatMoney(tpl.amountMinor, tpl.currency)}
-                </button>
-              ))}
+                  {tpl.kind === 'income' ? 'Encaisser' : 'Payer'}
+                </Button>
+              </div>
+            ))}
           </div>
         </Card>
       )}

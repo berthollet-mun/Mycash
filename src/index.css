@@ -234,6 +234,18 @@
   }
 }
 
+@keyframes mcShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-10px, 0, 0); }
+  40% { transform: translate3d(9px, 0, 0); }
+  60% { transform: translate3d(-6px, 0, 0); }
+  80% { transform: translate3d(4px, 0, 0); }
+}
+
+.mc-shake {
+  animation: mcShake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
 .mc-fade-in {
   animation: mcFadeIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }

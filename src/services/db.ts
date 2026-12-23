@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { DEFAULT_CATEGORIES } from '../domain/defaults.ts';
 import { gomaDateTimeToIso, todayGomaDateKey } from '../domain/dates.ts';
+import { computeNextDueDate } from '../domain/recurring.ts';
 import {
   AuditLog,
   Budget,
@@ -62,6 +63,100 @@ export interface UserFinancialSnapshot {
   recurringTemplates: RecurringTemplate[];
   auditLogs: AuditLog[];
   pendingTxIds: Set<string>;
+  pendingSyncCount: number;
+}
+
+let offlineQueuedWrites = 0;
+const offlineQueuedListeners = new Set<(count: number) => void>();
+
+function notifyOfflineQueuedWrites() {
+  for (const listener of offlineQueuedListeners) {
+    listener(offlineQueuedWrites);
+  }
+}
+
+export function subscribeOfflineQueuedWrites(listener: (count: number) => void): () => void {
+  offlineQueuedListeners.add(listener);
+  listener(offlineQueuedWrites);
+  return () => {
+    offlineQueuedListeners.delete(listener);
+  };
+}
+
+const OFFLINE_LOCAL_ENQUEUE_MS = 180;
+const FLAKY_NETWORK_FALLBACK_MS = 2200;
+
+function isOfflineLikeError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes('unavailable') ||
+    msg.includes('offline') ||
+    msg.includes('network') ||
+    msg.includes('failed to get document')
+  );
+}
+
+/**
+ * Firestore's persistentLocalCache commits writes to IndexedDB synchronously and
+ * updates local onSnapshot listeners immediately, but the returned Promise waits
+ * indefinitely for a server ACK while offline. Resolve once locally queued so
+ * the loading overlay never hangs; Firestore syncs automatically on reconnect.
+ */
+async function waitForWrite(writePromise: Promise<unknown>): Promise<void> {
+  let settled = false;
+  let queuedForSync = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const tracked = writePromise.then(
+    () => {
+      if (queuedForSync) {
+        offlineQueuedWrites = Math.max(0, offlineQueuedWrites - 1);
+        notifyOfflineQueuedWrites();
+      }
+    },
+    (err) => {
+      if (queuedForSync) {
+        offlineQueuedWrites = Math.max(0, offlineQueuedWrites - 1);
+        notifyOfflineQueuedWrites();
+        console.error('Delayed Firestore sync error:', err);
+        return;
+      }
+      throw err;
+    }
+  );
+
+  const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+  const timeoutMs = isOffline ? OFFLINE_LOCAL_ENQUEUE_MS : FLAKY_NETWORK_FALLBACK_MS;
+
+  await new Promise<void>((resolve, reject) => {
+    timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      queuedForSync = true;
+      offlineQueuedWrites += 1;
+      notifyOfflineQueuedWrites();
+      resolve();
+    }, timeoutMs);
+
+    tracked.then(
+      () => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        resolve();
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        if (typeof navigator !== 'undefined' && !navigator.onLine && isOfflineLikeError(err)) {
+          resolve();
+          return;
+        }
+        reject(err);
+      }
+    );
+  });
 }
 
 const nowIso = () => new Date().toISOString();
@@ -136,7 +231,7 @@ export async function ensureUserProfile(
     const batch = writeBatch(db);
     batch.set(profileRef, profile);
     batch.set(userDoc(uid, 'settings', 'default'), settings);
-    await batch.commit();
+    await waitForWrite(batch.commit());
     return profile;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
@@ -207,7 +302,7 @@ export async function completeOnboarding(params: {
   appendAudit(batch, uid, 'onboarding_completed', 'user', uid, 'Configuration initiale');
 
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `users/${uid}/onboarding`);
   }
@@ -218,10 +313,12 @@ export async function updateProfile(
   patch: Partial<Pick<UserProfile, 'displayName' | 'offlineCacheConsent'>>
 ): Promise<void> {
   try {
-    await updateDoc(doc(db, 'users', uid), {
-      ...patch,
-      updatedAt: nowIso(),
-    });
+    await waitForWrite(
+      updateDoc(doc(db, 'users', uid), {
+        ...patch,
+        updatedAt: nowIso(),
+      })
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
   }
@@ -232,10 +329,12 @@ export async function updateSettings(
   patch: Partial<Omit<UserSettings, 'id' | 'uid' | 'updatedAt'>>
 ): Promise<void> {
   try {
-    await updateDoc(userDoc(uid, 'settings', 'default'), {
-      ...patch,
-      updatedAt: nowIso(),
-    });
+    await waitForWrite(
+      updateDoc(userDoc(uid, 'settings', 'default'), {
+        ...patch,
+        updatedAt: nowIso(),
+      })
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/settings/default`);
   }
@@ -263,7 +362,7 @@ export async function createWallet(
   batch.set(userDoc(uid, 'wallets', id), wallet);
   appendAudit(batch, uid, 'wallet_created', 'wallet', id, wallet.name);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
     return wallet;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/wallets/${id}`);
@@ -282,7 +381,7 @@ export async function updateWallet(
   });
   appendAudit(batch, uid, 'wallet_updated', 'wallet', walletId, patch.name ?? '');
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/wallets/${walletId}`);
   }
@@ -296,7 +395,7 @@ export async function deleteArchivedWallet(uid: string, wallet: Wallet): Promise
   batch.delete(userDoc(uid, 'wallets', wallet.id));
   appendAudit(batch, uid, 'wallet_deleted', 'wallet', wallet.id, wallet.name);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/wallets/${wallet.id}`);
   }
@@ -318,7 +417,7 @@ export async function createCategory(
     createdAt: nowIso(),
   };
   try {
-    await setDoc(userDoc(uid, 'categories', id), cat);
+    await waitForWrite(setDoc(userDoc(uid, 'categories', id), cat));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/categories/${id}`);
   }
@@ -330,7 +429,7 @@ export async function updateCategory(
   patch: Partial<Pick<Category, 'name' | 'color' | 'archived'>>
 ): Promise<void> {
   try {
-    await updateDoc(userDoc(uid, 'categories', categoryId), patch);
+    await waitForWrite(updateDoc(userDoc(uid, 'categories', categoryId), patch));
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/categories/${categoryId}`);
   }
@@ -385,7 +484,7 @@ export async function createTransaction(
   batch.set(userDoc(uid, 'transactions', id), tx);
   appendAudit(batch, uid, 'tx_created', 'transaction', id, tx.note || tx.kind);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
     return tx;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/transactions/${id}`);
@@ -417,7 +516,7 @@ export async function updateTransaction(
   });
   appendAudit(batch, uid, 'tx_updated', 'transaction', txId, 'Correction utilisateur');
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/transactions/${txId}`);
   }
@@ -443,7 +542,7 @@ export async function cancelTransaction(
   }
   appendAudit(batch, uid, 'tx_cancelled', 'transaction', tx.id, cleanReason);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/transactions/${tx.id}`);
   }
@@ -575,7 +674,7 @@ export async function createTransferOrFx(
   appendAudit(batch, uid, isFx ? 'fx_created' : 'transfer_created', 'operation_group', groupId, cleanNote);
 
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
     return groupId;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `users/${uid}/operation_groups/${groupId}`);
@@ -724,7 +823,7 @@ export async function createDebtRecord(
   batch.set(userDoc(uid, 'debts', debtId), debt);
   appendAudit(batch, uid, 'debt_created', 'debt', debtId, `${debt.direction} ${debt.contactName}`);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
     return debt;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/debts/${debtId}`);
@@ -807,7 +906,7 @@ export async function recordDebtRepayment(
   batch.set(userDoc(uid, 'debt_payments', paymentId), payment);
   appendAudit(batch, uid, 'debt_repayment', 'debt_payment', paymentId, input.debt.contactName);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
     return payment;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/debt_payments/${paymentId}`);
@@ -820,10 +919,12 @@ export async function updateDebtCalendarEvent(
   calendarEventId: string
 ): Promise<void> {
   try {
-    await updateDoc(userDoc(uid, 'debts', debtId), {
-      calendarEventId: calendarEventId.slice(0, 200),
-      updatedAt: nowIso(),
-    });
+    await waitForWrite(
+      updateDoc(userDoc(uid, 'debts', debtId), {
+        calendarEventId: calendarEventId.slice(0, 200),
+        updatedAt: nowIso(),
+      })
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/debts/${debtId}`);
   }
@@ -847,7 +948,7 @@ export async function cancelDebt(uid: string, debt: Debt, reason: string): Promi
   }
   appendAudit(batch, uid, 'debt_cancelled', 'debt', debt.id, cleanReason);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/debts/${debt.id}`);
   }
@@ -870,7 +971,7 @@ export async function deleteCancelledDebt(
   batch.delete(userDoc(uid, 'debts', debt.id));
   appendAudit(batch, uid, 'debt_deleted', 'debt', debt.id, debt.contactName);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/debts/${debt.id}`);
   }
@@ -908,7 +1009,7 @@ export async function deleteAllCancelledDebts(
     `${validCancelled.length} dossier(s) annulé(s) supprimé(s)`
   );
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/debts`);
   }
@@ -935,7 +1036,7 @@ export async function createBudget(
     updatedAt: ts,
   };
   try {
-    await setDoc(userDoc(uid, 'budgets', id), budget);
+    await waitForWrite(setDoc(userDoc(uid, 'budgets', id), budget));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/budgets/${id}`);
   }
@@ -962,7 +1063,7 @@ export async function updateBudget(
   });
   appendAudit(batch, uid, 'budget_updated', 'budget', budgetId, cleanName);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/budgets/${budgetId}`);
   }
@@ -970,7 +1071,7 @@ export async function updateBudget(
 
 export async function deleteBudget(uid: string, budgetId: string): Promise<void> {
   try {
-    await deleteDoc(userDoc(uid, 'budgets', budgetId));
+    await waitForWrite(deleteDoc(userDoc(uid, 'budgets', budgetId)));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/budgets/${budgetId}`);
   }
@@ -995,7 +1096,7 @@ export async function createSavingsGoal(
     updatedAt: ts,
   };
   try {
-    await setDoc(userDoc(uid, 'savings_goals', id), goal);
+    await waitForWrite(setDoc(userDoc(uid, 'savings_goals', id), goal));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/savings_goals/${id}`);
   }
@@ -1017,7 +1118,7 @@ export async function updateSavingsGoal(
   });
   appendAudit(batch, uid, 'goal_updated', 'savings_goal', goalId, cleanName);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/savings_goals/${goalId}`);
   }
@@ -1025,7 +1126,7 @@ export async function updateSavingsGoal(
 
 export async function deleteSavingsGoal(uid: string, goalId: string): Promise<void> {
   try {
-    await deleteDoc(userDoc(uid, 'savings_goals', goalId));
+    await waitForWrite(deleteDoc(userDoc(uid, 'savings_goals', goalId)));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/savings_goals/${goalId}`);
   }
@@ -1116,7 +1217,7 @@ export async function addGoalContribution(
   batch.set(userDoc(uid, 'goal_contributions', contribId), contrib);
   appendAudit(batch, uid, 'goal_contribution', 'savings_goal', input.goal.id, input.goal.name);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/goal_contributions/${contribId}`);
   }
@@ -1143,7 +1244,7 @@ export async function addExchangeRate(
   batch.set(userDoc(uid, 'exchange_rates', id), rate);
   appendAudit(batch, uid, 'rate_added', 'exchange_rate', id, rate.source);
   try {
-    await batch.commit();
+    await waitForWrite(batch.commit());
     return rate;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/exchange_rates/${id}`);
@@ -1172,15 +1273,103 @@ export async function createRecurringTemplate(
     createdAt: nowIso(),
   };
   try {
-    await setDoc(userDoc(uid, 'recurring_templates', id), tpl);
+    await waitForWrite(setDoc(userDoc(uid, 'recurring_templates', id), tpl));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}/recurring_templates/${id}`);
   }
 }
 
+export async function updateRecurringTemplate(
+  uid: string,
+  id: string,
+  patch: Partial<
+    Pick<
+      RecurringTemplate,
+      | 'title'
+      | 'kind'
+      | 'amountMinor'
+      | 'currency'
+      | 'walletId'
+      | 'categoryId'
+      | 'frequency'
+      | 'nextDate'
+      | 'scope'
+      | 'note'
+      | 'archived'
+    >
+  >
+): Promise<void> {
+  const clean: Record<string, unknown> = { ...patch };
+  if (typeof patch.title === 'string') clean.title = patch.title.trim().slice(0, 80);
+  if (typeof patch.note === 'string') clean.note = patch.note.trim().slice(0, 500);
+  try {
+    await waitForWrite(updateDoc(userDoc(uid, 'recurring_templates', id), clean));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/recurring_templates/${id}`);
+  }
+}
+
+/**
+ * Atomically records a scheduled bill/income transaction and advances its nextDate
+ * to the following recurrence cycle.
+ */
+export async function markRecurringPaidAndAdvance(
+  uid: string,
+  tpl: RecurringTemplate,
+  effectiveDate: string
+): Promise<{ tx: Transaction; nextDate: string }> {
+  const txId = makeId('tx');
+  const ts = nowIso();
+  const nextDate = computeNextDueDate(tpl.nextDate, tpl.frequency);
+
+  const tx: Transaction = {
+    id: txId,
+    uid,
+    kind: tpl.kind,
+    amountMinor: tpl.amountMinor,
+    currency: tpl.currency,
+    walletId: tpl.walletId,
+    categoryId: tpl.categoryId,
+    contactId: '',
+    debtId: '',
+    goalId: '',
+    groupId: '',
+    scope: tpl.scope,
+    paymentMethod: '',
+    reference: tpl.id,
+    note: `${tpl.title}${tpl.note ? ` — ${tpl.note}` : ''}`.trim().slice(0, 500),
+    occurredAt: gomaDateTimeToIso(effectiveDate, '12:00'),
+    effectiveDate,
+    status: 'confirmed',
+    cancelReason: '',
+    idempotencyKey: makeId('idem'),
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  const batch = writeBatch(db);
+  batch.set(userDoc(uid, 'transactions', txId), tx);
+  batch.update(userDoc(uid, 'recurring_templates', tpl.id), { nextDate });
+  appendAudit(
+    batch,
+    uid,
+    'recurring_paid',
+    'recurring_template',
+    tpl.id,
+    `${tpl.title} -> prochaine échéance ${nextDate}`
+  );
+
+  try {
+    await waitForWrite(batch.commit());
+    return { tx, nextDate };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `users/${uid}/recurring_templates/${tpl.id}`);
+  }
+}
+
 export async function deleteRecurringTemplate(uid: string, id: string): Promise<void> {
   try {
-    await deleteDoc(userDoc(uid, 'recurring_templates', id));
+    await waitForWrite(deleteDoc(userDoc(uid, 'recurring_templates', id)));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${uid}/recurring_templates/${id}`);
   }
@@ -1192,6 +1381,12 @@ export function subscribeUserData(
   onError: (err: Error) => void
 ): () => void {
   const unsubs: Array<() => void> = [];
+  const pendingBySource = new Map<string, number>();
+  const getTotalPending = () => {
+    let total = 0;
+    for (const count of pendingBySource.values()) total += count;
+    return total;
+  };
   const reportErr = (op: OperationType, path: string) => (err: unknown) => {
     try {
       handleFirestoreError(err, op, path);
@@ -1203,8 +1398,13 @@ export function subscribeUserData(
   unsubs.push(
     onSnapshot(
       doc(db, 'users', uid),
+      { includeMetadataChanges: true },
       (snap) => {
-        onUpdate({ profile: snap.exists() ? (snap.data() as UserProfile) : null });
+        pendingBySource.set('profile', snap.metadata.hasPendingWrites ? 1 : 0);
+        onUpdate({
+          profile: snap.exists() ? (snap.data() as UserProfile) : null,
+          pendingSyncCount: getTotalPending(),
+        });
       },
       reportErr(OperationType.GET, `users/${uid}`)
     )
@@ -1213,8 +1413,13 @@ export function subscribeUserData(
   unsubs.push(
     onSnapshot(
       userDoc(uid, 'settings', 'default'),
+      { includeMetadataChanges: true },
       (snap) => {
-        onUpdate({ settings: snap.exists() ? (snap.data() as UserSettings) : null });
+        pendingBySource.set('settings', snap.metadata.hasPendingWrites ? 1 : 0);
+        onUpdate({
+          settings: snap.exists() ? (snap.data() as UserSettings) : null,
+          pendingSyncCount: getTotalPending(),
+        });
       },
       reportErr(OperationType.GET, `users/${uid}/settings/default`)
     )
@@ -1241,13 +1446,21 @@ export function subscribeUserData(
               return bv.localeCompare(av);
             });
           }
-          const payload: Partial<UserFinancialSnapshot> = { [key]: items };
-          if (name === 'transactions') {
-            const pending = new Set<string>();
-            for (const d of snap.docs) {
-              if (d.metadata.hasPendingWrites) pending.add(d.id);
+          let colPending = 0;
+          const pendingIds = name === 'transactions' ? new Set<string>() : null;
+          for (const d of snap.docs) {
+            if (d.metadata.hasPendingWrites) {
+              colPending += 1;
+              if (pendingIds) pendingIds.add(d.id);
             }
-            payload.pendingTxIds = pending;
+          }
+          pendingBySource.set(name, colPending);
+          const payload: Partial<UserFinancialSnapshot> = {
+            [key]: items,
+            pendingSyncCount: getTotalPending(),
+          };
+          if (pendingIds) {
+            payload.pendingTxIds = pendingIds;
           }
           onUpdate(payload);
         },
@@ -1353,7 +1566,7 @@ export async function previewAndRestoreBackup(
 
   if (!dryRun && toImport > 0) {
     appendAudit(batch, uid, 'backup_restored', 'user', uid, `${toImport} élément(s) importé(s)`);
-    await batch.commit();
+    await waitForWrite(batch.commit());
   }
 
   return { toImportCount: toImport, skippedExistingCount: skipped };
