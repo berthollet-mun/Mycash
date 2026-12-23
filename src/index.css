@@ -1,0 +1,231 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-navy-950: #001428;
+  --color-navy-900: #0F2942;
+  --color-navy-800: #183C5E;
+  --color-emerald-brand: #1B7A5E;
+  --color-emerald-deep: #00513C;
+  --color-emerald-tint: #EAF6F1;
+  --color-gold-accent: #C89B3C;
+  --color-gold-deep: #7B5900;
+  --color-gold-tint: #FFEFD6;
+  --color-navy-tint: #E9F1FF;
+  --color-crimson: #BA1A1A;
+  --color-crimson-tint: #FFDAD6;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1B7A5E;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Smooth GPU-composited motion primitives */
+@keyframes mcFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mcFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mcSheetUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mcScaleIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes mcToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.mc-fade-in {
+  animation: mcFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mc-view-enter {
+  animation: mcFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mc-modal-sheet {
+  animation: mcSheetUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .mc-modal-sheet {
+    animation: mcScaleIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.mc-toast-enter {
+  animation: mcToastIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Staggered entrance for card grids and hero blocks */
+.mc-stagger > * {
+  animation: mcFadeUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mc-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.mc-stagger > *:nth-child(2) { animation-delay: 65ms; }
+.mc-stagger > *:nth-child(3) { animation-delay: 110ms; }
+.mc-stagger > *:nth-child(4) { animation-delay: 155ms; }
+.mc-stagger > *:nth-child(5) { animation-delay: 200ms; }
+.mc-stagger > *:nth-child(6) { animation-delay: 245ms; }
+.mc-stagger > *:nth-child(n+7) { animation-delay: 270ms; }
+
+/* Flutter-style tactile press feedback */
+.mc-press {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 180ms ease-out,
+              border-color 180ms ease-out,
+              box-shadow 180ms ease-out,
+              opacity 150ms ease-out;
+}
+
+.mc-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.mc-card-interactive {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms ease-out,
+              box-shadow 220ms ease-out;
+}
+
+@media (hover: hover) {
+  .mc-card-interactive:hover {
+    transform: translate3d(0, -1.5px, 0);
+    box-shadow: 0 8px 24px rgba(15, 41, 66, 0.06);
+  }
+  .dark .mc-card-interactive:hover {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.gsi-material-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 12px;
+  border: 1px solid #C3C6CE;
+  background-color: #FFFFFF;
+  color: #1B1C1E;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, box-shadow 180ms ease-out, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  background-color: #F5F3F5;
+  box-shadow: 0 4px 12px rgba(15, 41, 66, 0.1);
+  transform: translate3d(0, -1px, 0);
+}
+
+.gsi-material-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.gsi-material-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.dark .gsi-material-button {
+  background-color: #1F2022;
+  color: #E3E2E4;
+  border-color: #43474D;
+}
+
+.dark .gsi-material-button:hover:not(:disabled) {
+  background-color: #292A2C;
+}

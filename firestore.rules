@@ -1,0 +1,550 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — deny by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCurrency(c) {
+      return c is string && c in ['USD', 'CDF'];
+    }
+
+    function isValidStatus(s) {
+      return s is string && s in ['confirmed', 'cancelled'];
+    }
+
+    function isValidStr(s, maxLen) {
+      return s is string && s.size() <= maxLen;
+    }
+
+    function isValidNonEmptyStr(s, maxLen) {
+      return s is string && s.size() >= 1 && s.size() <= maxLen;
+    }
+
+    function isValidDateKey(s) {
+      return s is string && s.size() == 10 && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidOptionalDateKey(s) {
+      return s is string && (s.size() == 0 || isValidDateKey(s));
+    }
+
+    function isValidIso(s) {
+      return s is string && s.size() >= 10 && s.size() <= 40;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'locale', 'timeZone', 'onboardingCompleted', 'offlineCacheConsent', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'locale', 'timeZone', 'onboardingCompleted', 'offlineCacheConsent', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidNonEmptyStr(data.displayName, 80)
+        && isValidStr(data.locale, 20)
+        && isValidStr(data.timeZone, 64)
+        && data.onboardingCompleted is bool
+        && data.offlineCacheConsent is bool
+        && isValidIso(data.createdAt)
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidUserSettings(data, userId, settingId) {
+      return data.keys().hasAll(['id', 'uid', 'locale', 'displayCurrencyMode', 'timeZone', 'theme', 'overdraftPolicy', 'budgetAlertWarningPct', 'budgetAlertCriticalPct', 'assistantEnabled', 'notificationEmail', 'weeklyReminderEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'locale', 'displayCurrencyMode', 'timeZone', 'theme', 'overdraftPolicy', 'budgetAlertWarningPct', 'budgetAlertCriticalPct', 'assistantEnabled', 'notificationEmail', 'weeklyReminderEnabled', 'updatedAt'])
+        && data.id == settingId
+        && data.id == 'default'
+        && data.uid == userId
+        && isValidStr(data.locale, 20)
+        && data.displayCurrencyMode in ['separate', 'convert_usd', 'convert_cdf']
+        && isValidStr(data.timeZone, 64)
+        && data.theme in ['light', 'dark', 'system']
+        && data.overdraftPolicy in ['warn', 'block', 'allow']
+        && data.budgetAlertWarningPct is int && data.budgetAlertWarningPct >= 10 && data.budgetAlertWarningPct <= 99
+        && data.budgetAlertCriticalPct is int && data.budgetAlertCriticalPct >= 50 && data.budgetAlertCriticalPct <= 200
+        && data.assistantEnabled is bool
+        && isValidStr(data.notificationEmail, 120)
+        && data.weeklyReminderEnabled is bool
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidWallet(data, userId, walletId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'type', 'currency', 'openingAmountMinor', 'openingDate', 'archived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'type', 'currency', 'openingAmountMinor', 'openingDate', 'archived', 'createdAt', 'updatedAt'])
+        && data.id == walletId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidNonEmptyStr(data.name, 80)
+        && data.type in ['cash', 'airtel_money', 'orange_money', 'mpesa', 'bank', 'savings', 'other']
+        && isValidCurrency(data.currency)
+        && data.openingAmountMinor is int && data.openingAmountMinor >= 0 && data.openingAmountMinor <= 1000000000000
+        && isValidDateKey(data.openingDate)
+        && data.archived is bool
+        && isValidIso(data.createdAt)
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidCategory(data, userId, categoryId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'type', 'icon', 'color', 'archived', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'type', 'icon', 'color', 'archived', 'createdAt'])
+        && data.id == categoryId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidNonEmptyStr(data.name, 80)
+        && data.type in ['expense', 'income']
+        && isValidStr(data.icon, 40)
+        && isValidStr(data.color, 20)
+        && data.archived is bool
+        && isValidIso(data.createdAt);
+    }
+
+    function isValidContact(data, userId, contactId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'phone', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'phone', 'note', 'createdAt', 'updatedAt'])
+        && data.id == contactId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidNonEmptyStr(data.name, 80)
+        && isValidStr(data.phone, 32)
+        && isValidStr(data.note, 500)
+        && isValidIso(data.createdAt)
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidTransaction(data, userId, txId) {
+      return data.keys().hasAll(['id', 'uid', 'kind', 'amountMinor', 'currency', 'walletId', 'categoryId', 'contactId', 'debtId', 'goalId', 'groupId', 'scope', 'paymentMethod', 'reference', 'note', 'occurredAt', 'effectiveDate', 'status', 'cancelReason', 'idempotencyKey', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'kind', 'amountMinor', 'currency', 'walletId', 'categoryId', 'contactId', 'debtId', 'goalId', 'groupId', 'scope', 'paymentMethod', 'reference', 'note', 'occurredAt', 'effectiveDate', 'status', 'cancelReason', 'idempotencyKey', 'createdAt', 'updatedAt'])
+        && data.id == txId
+        && isValidId(data.id)
+        && data.uid == userId
+        && data.kind in ['expense', 'income', 'fee_expense', 'transfer_out', 'transfer_in', 'fx_out', 'fx_in', 'debt_borrow_in', 'debt_lend_out', 'debt_repayment_out', 'debt_repayment_in', 'savings_out', 'savings_in', 'adjustment_in', 'adjustment_out']
+        && data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 1000000000000
+        && isValidCurrency(data.currency)
+        && isValidId(data.walletId)
+        && isValidStr(data.categoryId, 128)
+        && isValidStr(data.contactId, 128)
+        && isValidStr(data.debtId, 128)
+        && isValidStr(data.goalId, 128)
+        && isValidStr(data.groupId, 128)
+        && data.scope in ['personal', 'business']
+        && isValidStr(data.paymentMethod, 80)
+        && isValidStr(data.reference, 80)
+        && isValidStr(data.note, 500)
+        && isValidIso(data.occurredAt)
+        && isValidDateKey(data.effectiveDate)
+        && isValidStatus(data.status)
+        && isValidStr(data.cancelReason, 240)
+        && isValidId(data.idempotencyKey)
+        && isValidIso(data.createdAt)
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidOperationGroup(data, userId, groupId) {
+      return data.keys().hasAll(['id', 'uid', 'kind', 'linkedEntryIds', 'idempotencyKey', 'note', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'kind', 'linkedEntryIds', 'idempotencyKey', 'note', 'status', 'createdAt'])
+        && data.id == groupId
+        && isValidId(data.id)
+        && data.uid == userId
+        && data.kind in ['transfer', 'fx_exchange', 'debt_create', 'debt_repayment', 'savings_contribution', 'credit_expense']
+        && data.linkedEntryIds is list && data.linkedEntryIds.size() >= 1 && data.linkedEntryIds.size() <= 10
+        && data.linkedEntryIds[0] is string
+        && isValidId(data.idempotencyKey)
+        && isValidStr(data.note, 500)
+        && isValidStatus(data.status)
+        && isValidIso(data.createdAt);
+    }
+
+    function isValidDebt(data, userId, debtId) {
+      return data.keys().hasAll(['id', 'uid', 'direction', 'contactId', 'contactName', 'principalMinor', 'currency', 'openedAt', 'dueAt', 'walletId', 'linkedOperationId', 'isCreditExpense', 'reason', 'note', 'status', 'cancelReason', 'calendarEventId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'direction', 'contactId', 'contactName', 'principalMinor', 'currency', 'openedAt', 'dueAt', 'walletId', 'linkedOperationId', 'isCreditExpense', 'reason', 'note', 'status', 'cancelReason', 'calendarEventId', 'createdAt', 'updatedAt'])
+        && data.id == debtId
+        && isValidId(data.id)
+        && data.uid == userId
+        && data.direction in ['i_owe', 'owed_to_me']
+        && isValidStr(data.contactId, 128)
+        && isValidNonEmptyStr(data.contactName, 80)
+        && data.principalMinor is int && data.principalMinor > 0 && data.principalMinor <= 1000000000000
+        && isValidCurrency(data.currency)
+        && isValidIso(data.openedAt)
+        && isValidOptionalDateKey(data.dueAt)
+        && isValidStr(data.walletId, 128)
+        && isValidStr(data.linkedOperationId, 128)
+        && data.isCreditExpense is bool
+        && isValidStr(data.reason, 240)
+        && isValidStr(data.note, 500)
+        && isValidStatus(data.status)
+        && isValidStr(data.cancelReason, 240)
+        && isValidStr(data.calendarEventId, 200)
+        && isValidIso(data.createdAt)
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidDebtPayment(data, userId, paymentId) {
+      return data.keys().hasAll(['id', 'uid', 'debtId', 'amountMinor', 'currency', 'walletId', 'paidAt', 'effectiveDate', 'linkedOperationId', 'note', 'status', 'cancelReason', 'idempotencyKey', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'debtId', 'amountMinor', 'currency', 'walletId', 'paidAt', 'effectiveDate', 'linkedOperationId', 'note', 'status', 'cancelReason', 'idempotencyKey', 'createdAt'])
+        && data.id == paymentId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidId(data.debtId)
+        && data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 1000000000000
+        && isValidCurrency(data.currency)
+        && isValidStr(data.walletId, 128)
+        && isValidIso(data.paidAt)
+        && isValidDateKey(data.effectiveDate)
+        && isValidStr(data.linkedOperationId, 128)
+        && isValidStr(data.note, 500)
+        && isValidStatus(data.status)
+        && isValidStr(data.cancelReason, 240)
+        && isValidId(data.idempotencyKey)
+        && isValidIso(data.createdAt);
+    }
+
+    function isValidBudget(data, userId, budgetId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'currency', 'categoryId', 'period', 'limitMinor', 'warningThresholdPct', 'criticalThresholdPct', 'archived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'currency', 'categoryId', 'period', 'limitMinor', 'warningThresholdPct', 'criticalThresholdPct', 'archived', 'createdAt', 'updatedAt'])
+        && data.id == budgetId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidNonEmptyStr(data.name, 80)
+        && isValidCurrency(data.currency)
+        && isValidStr(data.categoryId, 128)
+        && data.period in ['day', 'week', 'month', 'year']
+        && data.limitMinor is int && data.limitMinor > 0 && data.limitMinor <= 1000000000000
+        && data.warningThresholdPct is int && data.warningThresholdPct >= 10 && data.warningThresholdPct <= 99
+        && data.criticalThresholdPct is int && data.criticalThresholdPct >= 50 && data.criticalThresholdPct <= 200
+        && data.archived is bool
+        && isValidIso(data.createdAt)
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidExchangeRate(data, userId, rateId) {
+      return data.keys().hasAll(['id', 'uid', 'baseCurrency', 'quoteCurrency', 'rateScaled', 'effectiveAt', 'source', 'authorUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'baseCurrency', 'quoteCurrency', 'rateScaled', 'effectiveAt', 'source', 'authorUid', 'createdAt'])
+        && data.id == rateId
+        && isValidId(data.id)
+        && data.uid == userId
+        && data.baseCurrency == 'USD'
+        && data.quoteCurrency == 'CDF'
+        && data.rateScaled is int && data.rateScaled > 0 && data.rateScaled <= 1000000000
+        && isValidIso(data.effectiveAt)
+        && isValidNonEmptyStr(data.source, 120)
+        && data.authorUid == userId
+        && isValidIso(data.createdAt);
+    }
+
+    function isValidSavingsGoal(data, userId, goalId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'currency', 'targetMinor', 'deadline', 'walletId', 'archived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'currency', 'targetMinor', 'deadline', 'walletId', 'archived', 'createdAt', 'updatedAt'])
+        && data.id == goalId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidNonEmptyStr(data.name, 80)
+        && isValidCurrency(data.currency)
+        && data.targetMinor is int && data.targetMinor > 0 && data.targetMinor <= 1000000000000
+        && isValidOptionalDateKey(data.deadline)
+        && isValidStr(data.walletId, 128)
+        && data.archived is bool
+        && isValidIso(data.createdAt)
+        && isValidIso(data.updatedAt);
+    }
+
+    function isValidGoalContribution(data, userId, contributionId) {
+      return data.keys().hasAll(['id', 'uid', 'goalId', 'amountMinor', 'currency', 'walletId', 'date', 'linkedOperationId', 'note', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'goalId', 'amountMinor', 'currency', 'walletId', 'date', 'linkedOperationId', 'note', 'status', 'createdAt'])
+        && data.id == contributionId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidId(data.goalId)
+        && data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 1000000000000
+        && isValidCurrency(data.currency)
+        && isValidStr(data.walletId, 128)
+        && isValidDateKey(data.date)
+        && isValidStr(data.linkedOperationId, 128)
+        && isValidStr(data.note, 500)
+        && isValidStatus(data.status)
+        && isValidIso(data.createdAt);
+    }
+
+    function isValidRecurringTemplate(data, userId, templateId) {
+      return data.keys().hasAll(['id', 'uid', 'title', 'kind', 'amountMinor', 'currency', 'walletId', 'categoryId', 'frequency', 'nextDate', 'scope', 'note', 'archived', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'title', 'kind', 'amountMinor', 'currency', 'walletId', 'categoryId', 'frequency', 'nextDate', 'scope', 'note', 'archived', 'createdAt'])
+        && data.id == templateId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidNonEmptyStr(data.title, 80)
+        && data.kind in ['expense', 'income']
+        && data.amountMinor is int && data.amountMinor > 0 && data.amountMinor <= 1000000000000
+        && isValidCurrency(data.currency)
+        && isValidId(data.walletId)
+        && isValidStr(data.categoryId, 128)
+        && data.frequency in ['daily', 'weekly', 'monthly']
+        && isValidDateKey(data.nextDate)
+        && data.scope in ['personal', 'business']
+        && isValidStr(data.note, 500)
+        && data.archived is bool
+        && isValidIso(data.createdAt);
+    }
+
+    function isValidAuditLog(data, userId, logId) {
+      return data.keys().hasAll(['id', 'uid', 'action', 'entityType', 'entityId', 'actorUid', 'reason', 'timestamp'])
+        && data.keys().hasOnly(['id', 'uid', 'action', 'entityType', 'entityId', 'actorUid', 'reason', 'timestamp'])
+        && data.id == logId
+        && isValidId(data.id)
+        && data.uid == userId
+        && data.actorUid == userId
+        && isValidNonEmptyStr(data.action, 80)
+        && isValidNonEmptyStr(data.entityType, 60)
+        && isValidId(data.entityId)
+        && isValidStr(data.reason, 240)
+        && isValidIso(data.timestamp);
+    }
+
+    // Per-user root document
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'locale', 'timeZone', 'onboardingCompleted', 'offlineCacheConsent', 'updatedAt']);
+      allow delete: if false;
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(settingId) && isValidUserSettings(incoming(), userId, settingId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(settingId)
+          && isValidUserSettings(incoming(), userId, settingId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['locale', 'displayCurrencyMode', 'timeZone', 'theme', 'overdraftPolicy', 'budgetAlertWarningPct', 'budgetAlertCriticalPct', 'assistantEnabled', 'notificationEmail', 'weeklyReminderEnabled', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /wallets/{walletId} {
+        allow get: if isValidId(userId) && isValidId(walletId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(walletId) && isValidWallet(incoming(), userId, walletId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(walletId)
+          && isValidWallet(incoming(), userId, walletId)
+          && incoming().currency == existing().currency
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'openingAmountMinor', 'openingDate', 'archived', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(walletId) && existing().archived == true; // Only archived wallets can be permanently deleted
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isValidId(userId) && isValidId(categoryId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(categoryId) && isValidCategory(incoming(), userId, categoryId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId, categoryId)
+          && incoming().type == existing().type
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'icon', 'color', 'archived']);
+        allow delete: if false;
+      }
+
+      match /contacts/{contactId} {
+        allow get: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(contactId) && isValidContact(incoming(), userId, contactId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(contactId)
+          && isValidContact(incoming(), userId, contactId)
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'note', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(contactId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId, transactionId)
+          && incoming().status == 'confirmed';
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId, transactionId)
+          && existing().status == 'confirmed'
+          && incoming().uid == existing().uid
+          && incoming().currency == existing().currency
+          && incoming().idempotencyKey == existing().idempotencyKey
+          && incoming().createdAt == existing().createdAt
+          && (
+            (incoming().status == 'confirmed' && incoming().diff(existing()).affectedKeys().hasOnly(['amountMinor', 'categoryId', 'contactId', 'scope', 'paymentMethod', 'reference', 'note', 'occurredAt', 'effectiveDate', 'updatedAt'])) ||
+            (incoming().status == 'cancelled' && isValidNonEmptyStr(incoming().cancelReason, 240) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelReason', 'updatedAt']))
+          );
+        allow delete: if false; // Traceable cancellation only
+      }
+
+      match /operation_groups/{groupId} {
+        allow get: if isValidId(userId) && isValidId(groupId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(groupId)
+          && isValidOperationGroup(incoming(), userId, groupId)
+          && incoming().status == 'confirmed';
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(groupId)
+          && isValidOperationGroup(incoming(), userId, groupId)
+          && existing().status == 'confirmed'
+          && incoming().status == 'cancelled'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if false;
+      }
+
+      match /debts/{debtId} {
+        allow get: if isValidId(userId) && isValidId(debtId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(debtId)
+          && isValidDebt(incoming(), userId, debtId)
+          && incoming().status == 'confirmed';
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(debtId)
+          && isValidDebt(incoming(), userId, debtId)
+          && existing().status == 'confirmed'
+          && incoming().currency == existing().currency
+          && incoming().direction == existing().direction
+          && incoming().createdAt == existing().createdAt
+          && (
+            (incoming().status == 'confirmed' && incoming().diff(existing()).affectedKeys().hasOnly(['contactName', 'dueAt', 'reason', 'note', 'calendarEventId', 'updatedAt'])) ||
+            (incoming().status == 'cancelled' && isValidNonEmptyStr(incoming().cancelReason, 240) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelReason', 'updatedAt']))
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(debtId) && existing().status == 'cancelled';
+      }
+
+      match /debt_payments/{paymentId} {
+        allow get: if isValidId(userId) && isValidId(paymentId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(paymentId)
+          && isValidDebtPayment(incoming(), userId, paymentId)
+          && incoming().status == 'confirmed'
+          && exists(/databases/$(database)/documents/users/$(userId)/debts/$(incoming().debtId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(paymentId)
+          && isValidDebtPayment(incoming(), userId, paymentId)
+          && existing().status == 'confirmed'
+          && incoming().status == 'cancelled'
+          && isValidNonEmptyStr(incoming().cancelReason, 240)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelReason']);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(paymentId)
+          && (
+            !exists(/databases/$(database)/documents/users/$(userId)/debts/$(existing().debtId))
+            || get(/databases/$(database)/documents/users/$(userId)/debts/$(existing().debtId)).data.status == 'cancelled'
+          );
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isValidId(userId) && isValidId(budgetId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(budgetId) && isValidBudget(incoming(), userId, budgetId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(budgetId)
+          && isValidBudget(incoming(), userId, budgetId)
+          && incoming().currency == existing().currency
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'categoryId', 'period', 'limitMinor', 'warningThresholdPct', 'criticalThresholdPct', 'archived', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(budgetId);
+      }
+
+      match /exchange_rates/{rateId} {
+        allow get: if isValidId(userId) && isValidId(rateId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(rateId) && isValidExchangeRate(incoming(), userId, rateId);
+        allow update: if false; // Historized manual rates are append-only
+        allow delete: if false;
+      }
+
+      match /savings_goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(goalId) && isValidSavingsGoal(incoming(), userId, goalId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(goalId)
+          && isValidSavingsGoal(incoming(), userId, goalId)
+          && incoming().currency == existing().currency
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetMinor', 'deadline', 'walletId', 'archived', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(goalId);
+      }
+
+      match /goal_contributions/{contributionId} {
+        allow get: if isValidId(userId) && isValidId(contributionId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(contributionId)
+          && isValidGoalContribution(incoming(), userId, contributionId)
+          && incoming().status == 'confirmed'
+          && exists(/databases/$(database)/documents/users/$(userId)/savings_goals/$(incoming().goalId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(contributionId)
+          && isValidGoalContribution(incoming(), userId, contributionId)
+          && existing().status == 'confirmed'
+          && incoming().status == 'cancelled'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if false;
+      }
+
+      match /recurring_templates/{templateId} {
+        allow get: if isValidId(userId) && isValidId(templateId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(templateId) && isValidRecurringTemplate(incoming(), userId, templateId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(templateId)
+          && isValidRecurringTemplate(incoming(), userId, templateId)
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amountMinor', 'walletId', 'categoryId', 'frequency', 'nextDate', 'scope', 'note', 'archived']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(templateId);
+      }
+
+      match /audit_logs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(logId) && isValidAuditLog(incoming(), userId, logId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

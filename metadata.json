@@ -1,0 +1,6 @@
+{
+  "name": "MyCash",
+  "description": "Mes finances, sous contrôle. Application PWA de gestion financière personnelle multidevise (USD & CDF) avec mode hors ligne, budgets, dettes, créances et rapports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

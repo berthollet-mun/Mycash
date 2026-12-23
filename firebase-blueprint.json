@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil privé de l'utilisateur isolé par UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "locale": { "type": "string", "maxLength": 20 },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "onboardingCompleted": { "type": "boolean" },
+        "offlineCacheConsent": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "displayName", "locale", "timeZone", "onboardingCompleted", "offlineCacheConsent", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Préférences d'affichage, alertes et sécurité de l'utilisateur.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["default"] },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "locale": { "type": "string", "maxLength": 20 },
+        "displayCurrencyMode": { "type": "string", "enum": ["separate", "convert_usd", "convert_cdf"] },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "overdraftPolicy": { "type": "string", "enum": ["warn", "block", "allow"] },
+        "budgetAlertWarningPct": { "type": "integer" },
+        "budgetAlertCriticalPct": { "type": "integer" },
+        "assistantEnabled": { "type": "boolean" },
+        "notificationEmail": { "type": "string", "maxLength": 120 },
+        "weeklyReminderEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "locale", "displayCurrencyMode", "timeZone", "theme", "overdraftPolicy", "budgetAlertWarningPct", "budgetAlertCriticalPct", "assistantEnabled", "notificationEmail", "weeklyReminderEnabled", "updatedAt"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Portefeuille mono-devise avec solde d'ouverture daté.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["cash", "airtel_money", "orange_money", "mpesa", "bank", "savings", "other"] },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "openingAmountMinor": { "type": "integer" },
+        "openingDate": { "type": "string", "maxLength": 10 },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "name", "type", "currency", "openingAmountMinor", "openingDate", "archived", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Catégorie de revenu ou dépense.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "type": { "type": "string", "enum": ["expense", "income"] },
+        "icon": { "type": "string", "maxLength": 40 },
+        "color": { "type": "string", "maxLength": 20 },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "name", "type", "icon", "color", "archived", "createdAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Tiers associé aux dettes, créances ou transactions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "name", "phone", "note", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Écriture du journal financier immuable ou annulable de manière traçable.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["expense", "income", "fee_expense", "transfer_out", "transfer_in", "fx_out", "fx_in", "debt_borrow_in", "debt_lend_out", "debt_repayment_out", "debt_repayment_in", "savings_out", "savings_in", "adjustment_in", "adjustment_out"] },
+        "amountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "walletId": { "type": "string", "maxLength": 128 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "contactId": { "type": "string", "maxLength": 128 },
+        "debtId": { "type": "string", "maxLength": 128 },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "groupId": { "type": "string", "maxLength": 128 },
+        "scope": { "type": "string", "enum": ["personal", "business"] },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "reference": { "type": "string", "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 500 },
+        "occurredAt": { "type": "string", "maxLength": 40 },
+        "effectiveDate": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "cancelReason": { "type": "string", "maxLength": 240 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "kind", "amountMinor", "currency", "walletId", "categoryId", "contactId", "debtId", "goalId", "groupId", "scope", "paymentMethod", "reference", "note", "occurredAt", "effectiveDate", "status", "cancelReason", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "OperationGroup": {
+      "title": "OperationGroup",
+      "description": "Groupe atomique d'écritures liées (transfert, change, remboursement).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["transfer", "fx_exchange", "debt_create", "debt_repayment", "savings_contribution", "credit_expense"] },
+        "linkedEntryIds": { "type": "array" },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "kind", "linkedEntryIds", "idempotencyKey", "note", "status", "createdAt"]
+    },
+    "Debt": {
+      "title": "Debt",
+      "description": "Dette (je dois) ou créance (on me doit).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "direction": { "type": "string", "enum": ["i_owe", "owed_to_me"] },
+        "contactId": { "type": "string", "maxLength": 128 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "principalMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "openedAt": { "type": "string", "maxLength": 40 },
+        "dueAt": { "type": "string", "maxLength": 10 },
+        "walletId": { "type": "string", "maxLength": 128 },
+        "linkedOperationId": { "type": "string", "maxLength": 128 },
+        "isCreditExpense": { "type": "boolean" },
+        "reason": { "type": "string", "maxLength": 240 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "cancelReason": { "type": "string", "maxLength": 240 },
+        "calendarEventId": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "direction", "contactId", "contactName", "principalMinor", "currency", "openedAt", "dueAt", "walletId", "linkedOperationId", "isCreditExpense", "reason", "note", "status", "cancelReason", "calendarEventId", "createdAt", "updatedAt"]
+    },
+    "DebtPayment": {
+      "title": "DebtPayment",
+      "description": "Remboursement partiel ou total d'une dette ou créance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "debtId": { "type": "string", "maxLength": 128 },
+        "amountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "walletId": { "type": "string", "maxLength": 128 },
+        "paidAt": { "type": "string", "maxLength": 40 },
+        "effectiveDate": { "type": "string", "maxLength": 10 },
+        "linkedOperationId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "cancelReason": { "type": "string", "maxLength": 240 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "debtId", "amountMinor", "currency", "walletId", "paidAt", "effectiveDate", "linkedOperationId", "note", "status", "cancelReason", "idempotencyKey", "createdAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Plafond budgétaire par devise, catégorie et période.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "period": { "type": "string", "enum": ["day", "week", "month", "year"] },
+        "limitMinor": { "type": "integer" },
+        "warningThresholdPct": { "type": "integer" },
+        "criticalThresholdPct": { "type": "integer" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "name", "currency", "categoryId", "period", "limitMinor", "warningThresholdPct", "criticalThresholdPct", "archived", "createdAt", "updatedAt"]
+    },
+    "ExchangeRate": {
+      "title": "ExchangeRate",
+      "description": "Taux de change manuel historisé (CDF pour 1 USD, mis à l'échelle par 10000).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "baseCurrency": { "type": "string", "enum": ["USD"] },
+        "quoteCurrency": { "type": "string", "enum": ["CDF"] },
+        "rateScaled": { "type": "integer" },
+        "effectiveAt": { "type": "string", "maxLength": 40 },
+        "source": { "type": "string", "maxLength": 120 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "baseCurrency", "quoteCurrency", "rateScaled", "effectiveAt", "source", "authorUid", "createdAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Objectif d'épargne ciblé dans une devise.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "targetMinor": { "type": "integer" },
+        "deadline": { "type": "string", "maxLength": 10 },
+        "walletId": { "type": "string", "maxLength": 128 },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "name", "currency", "targetMinor", "deadline", "walletId", "archived", "createdAt", "updatedAt"]
+    },
+    "GoalContribution": {
+      "title": "GoalContribution",
+      "description": "Contribution à un objectif d'épargne.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "amountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "walletId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10 },
+        "linkedOperationId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "goalId", "amountMinor", "currency", "walletId", "date", "linkedOperationId", "note", "status", "createdAt"]
+    },
+    "RecurringTemplate": {
+      "title": "RecurringTemplate",
+      "description": "Modèle d'opération récurrente sans doublon automatique.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["expense", "income"] },
+        "amountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["USD", "CDF"] },
+        "walletId": { "type": "string", "maxLength": 128 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "frequency": { "type": "string", "enum": ["daily", "weekly", "monthly"] },
+        "nextDate": { "type": "string", "maxLength": 10 },
+        "scope": { "type": "string", "enum": ["personal", "business"] },
+        "note": { "type": "string", "maxLength": 500 },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "title", "kind", "amountMinor", "currency", "walletId", "categoryId", "frequency", "nextDate", "scope", "note", "archived", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Journal d'audit immuable des créations, éditions et annulations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 240 },
+        "timestamp": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "action", "entityType", "entityId", "actorUid", "reason", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Profil utilisateur racine isolé par UID." },
+    "/users/{userId}/settings/{settingId}": { "schema": { "$ref": "#/entities/UserSettings" }, "description": "Préférences utilisateur." },
+    "/users/{userId}/wallets/{walletId}": { "schema": { "$ref": "#/entities/Wallet" }, "description": "Portefeuilles mono-devise." },
+    "/users/{userId}/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Catégories personnalisées et par défaut." },
+    "/users/{userId}/contacts/{contactId}": { "schema": { "$ref": "#/entities/Contact" }, "description": "Contacts tiers privés." },
+    "/users/{userId}/transactions/{transactionId}": { "schema": { "$ref": "#/entities/Transaction" }, "description": "Journal des opérations financières." },
+    "/users/{userId}/operation_groups/{groupId}": { "schema": { "$ref": "#/entities/OperationGroup" }, "description": "Groupes atomiques d'opérations liées." },
+    "/users/{userId}/debts/{debtId}": { "schema": { "$ref": "#/entities/Debt" }, "description": "Dettes et créances." },
+    "/users/{userId}/debt_payments/{paymentId}": { "schema": { "$ref": "#/entities/DebtPayment" }, "description": "Remboursements de dettes et créances." },
+    "/users/{userId}/budgets/{budgetId}": { "schema": { "$ref": "#/entities/Budget" }, "description": "Budgets périodiques." },
+    "/users/{userId}/exchange_rates/{rateId}": { "schema": { "$ref": "#/entities/ExchangeRate" }, "description": "Historique des taux manuels USD/CDF." },
+    "/users/{userId}/savings_goals/{goalId}": { "schema": { "$ref": "#/entities/SavingsGoal" }, "description": "Objectifs d'épargne." },
+    "/users/{userId}/goal_contributions/{contributionId}": { "schema": { "$ref": "#/entities/GoalContribution" }, "description": "Contributions aux objectifs d'épargne." },
+    "/users/{userId}/recurring_templates/{templateId}": { "schema": { "$ref": "#/entities/RecurringTemplate" }, "description": "Modèles d'opérations récurrentes." },
+    "/users/{userId}/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Journal d'audit en ajout seul." }
+  }
+}

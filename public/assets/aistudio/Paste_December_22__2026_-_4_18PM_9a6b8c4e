@@ -1,0 +1,205 @@
+PROMPT MAÎTRE — MyCash
+Application PWA de gestion financière personnelle — USD & CDF
+À transmettre intégralement à Google AI Studio, en mode Build.
+Langue principale : français. Usage initial : finances personnelles à Goma, RDC.
+
+1. Mission et rôle
+Agis comme une équipe senior composée d'un product designer UI/UX, d'un développeur full-stack React/TypeScript, d'un architecte Firebase, d'un ingénieur PWA et d'un ingénieur QA.
+
+Conçois et développe MyCash, une application installable de gestion personnelle des revenus, dépenses, portefeuilles, dettes, créances, budgets et objectifs d'épargne. MyCash doit permettre de savoir exactement où va mon argent, combien il me reste dans chaque devise, combien je dois à des tiers et combien ils me doivent. L'application doit fonctionner dans un environnement où Internet n'est pas toujours disponible.
+
+Je ne veux pas uniquement une interface de démonstration. Je veux une application réellement fonctionnelle, structurée, sécurisée, responsive, maintenable et évolutive, dont les opérations CRUD sont reliées à une véritable base de données. L'usage initial est privé, pour un utilisateur, mais l'architecture doit isoler les données par UID afin de permettre plusieurs comptes indépendants ultérieurement.
+
+Nom : MyCash. Proposition de signature : « Mes finances, sous contrôle. »
+Principes non négociables
+- Une interface excellente ne remplace jamais un calcul exact ou une persistance fiable.
+- Ne simule pas une connexion à Firebase, un envoi d'email, une sauvegarde ou une synchronisation réussie.
+- Ne présente pas de données de démonstration comme des données réelles. Prévois un mode démo isolé, désactivé en production, uniquement si utile.
+- Ne hardcode pas de secrets, de soldes, de taux de change ni de comptes d'utilisateurs.
+- Privilégie une application simple, rapide et intuitive sur smartphone. Réutilise des composants cohérents.
+- Préserve les fonctionnalités valides à chaque itération ; ne réécris pas arbitrairement les parties fonctionnelles.
+- Si un service doit être configuré manuellement ou nécessite une facturation, explique précisément le blocage et indique les étapes. Ne crée pas un faux backend pour masquer un service manquant.
+- Ne déploie pas de ressources payantes ni n'envoie de message réel sans autorisation explicite.
+2. Architecture technique
+Utilise, de préférence :
+- React + TypeScript en mode strict ; environnement de build React existant (Vite si adapté).
+- Tailwind CSS ou une solution CSS équivalente ; icônes Lucide ; composants accessibles et réutilisables.
+- Firebase Authentication (connexion Google, éventuellement email/mot de passe si activé).
+- Cloud Firestore, SDK Web modulaire, règles de sécurité, index et cache persistant IndexedDB.
+- Service Worker et Web App Manifest pour la PWA (vite-plugin-pwa si compatible).
+- Recharts ou une bibliothèque équivalente pour graphiques accessibles.
+- jsPDF ou solution PDF équivalente et export CSV UTF-8 ; XLSX facultatif si nécessaire.
+- Cloud Functions / Cloud Run pour les traitements serveur qui en ont réellement besoin.
+- Firebase Hosting si le frontend est statique et compatible ; utiliser Cloud Run ou une solution adaptée si l'application générée exige un serveur.
+- Git et GitHub pour la version du code, README détaillé et .env.example sans secrets.
+- Tests automatisés (Vitest, React Testing Library ou équivalent ; Firebase Emulator Suite pour les règles et l'intégration).
+Sépare domaine financier, composants UI, services, accès aux données, authentification, synchronisation, exports et tests. Évite les fichiers monolithiques. Ajoute un schéma de validation des données. Les calculs financiers doivent utiliser des fonctions pures et testables, indépendantes de Gemini.
+Intégrations Google : choix progressif
+Service	Rôle	Priorité
+Add Database / Firestore	Persistance, requêtes et synchronisation	P0
+Add Auth / Firebase Authentication	Connexion et protection des comptes	P0
+Firebase Hosting / Cloud Run	Hébergement HTTPS adapté à l'architecture	P0
+Gmail API	Envoi consenti des rapports	P1, après configuration OAuth
+Google Drive	Sauvegarde volontaire des rapports	P1, facultatif
+Google Sheets	Export volontaire des données	P1, facultatif
+Cloud Functions + Cloud Scheduler	Génération et envoi planifié côté serveur	P1, facultatif
+Firebase Cloud Messaging	Notifications PWA, avec permission	P1, facultatif
+Cloud Storage	Photos de justificatifs privées	P1, facultatif
+Gemini API	Analyse, extraction et assistant conversationnel	P2, facultatif
+Active d'abord la base et l'authentification. Si AI Studio propose des connecteurs, utiliser les intégrations officielles disponibles et respecter les permissions minimales. Vérifie le modèle de facturation avant toute activation. Les fonctions planifiées et certains services de stockage ou de calcul peuvent nécessiter le plan Blaze ou une facturation Google Cloud ; ne présume pas qu'ils sont gratuits. Le MVP doit fonctionner sans automatisation payante. Préfère les exports locaux avant d'activer Gmail/Drive/Sheets.
+3. Design et expérience utilisateur
+Construis une identité visuelle originale, premium et sobre : vert émeraude profond comme couleur principale, fonds crème/blanc ou gris ardoise en mode sombre, accents discrets, vert pour les entrées, rouge/ambre pour les sorties et alertes. N'utilise pas uniquement la couleur pour distinguer un état. Utilise une police sans-serif lisible, des chiffres tabulaires et une hiérarchie typographique claire.
+- Mobile-first, utilisable à partir de 320 px, puis tablette et ordinateur.
+- Sur mobile, navigation inférieure : Accueil · Activités · Ajouter · Rapports · Profil. Sur desktop, barre latérale et véritable tableau de bord.
+- Bouton Ajouter toujours accessible : dépense, revenu, transfert, dette, créance, remboursement. Saisie rapide en quelques secondes, avec catégorie et portefeuille récents, sans masquer les champs obligatoires.
+- En-tête sobre, choix de devise/filtre de période, recherche, indications de synchronisation.
+- Mode clair/sombre/système, états de chargement, listes vides utiles, validation inline, erreurs actionnables et confirmations sur opérations sensibles.
+- Pas de texte décoratif, de badges inutiles, de dégradés excessifs ni de chiffres fictifs.
+- Accessibilité : contraste, labels, navigation clavier, focus visible, boutons tactiles confortables, graphiques accompagnés de valeurs et de légendes.
+Écrans à implémenter
+1. Connexion et onboarding : prénom/pseudonyme, devise d'affichage, solde initial séparé de chaque portefeuille, préférences et consentement au cache hors ligne sur appareil de confiance.
+2. Accueil : soldes USD et CDF distincts, revenus, dépenses, dettes, créances, dernier mouvement, budget restant, comparaison et graphiques.
+3. Activités : liste paginée, filtres période/type/catégorie/devise/portefeuille, recherche, détail, édition et annulation traçable.
+4. Formulaire d'ajout rapide et d'édition.
+5. Comptes et portefeuilles : espèces, Airtel Money, Orange Money, M-Pesa, banque et portefeuilles personnalisés ; plusieurs portefeuilles par devise.
+6. Dettes et créances : liste, fiches contacts, échéances, remboursements, statut et historique.
+7. Budgets et objectifs d'épargne.
+8. Rapports : journalier, hebdomadaire, mensuel, annuel et période personnalisée.
+9. Paramètres : devises, taux de change, catégories, notifications, sécurité, compte, export, sauvegarde, restauration contrôlée, informations PWA.
+10. Aide : fonctionnement offline, règles de calcul, limitations et guide d'installation.
+4. Fonctions métier
+4.1 Revenus et dépenses
+Enregistrer : montant, devise, portefeuille, catégorie, date/heure, note facultative, moyen de paiement (si distinct du portefeuille), contact facultatif, référence et justificatif facultatif. Catégories par défaut personnalisables : alimentation, transport, Internet/téléphone, loyer, santé, formation, informatique, famille, offrandes, loisirs, activité professionnelle, abonnements, autres. Revenus : salaire, prestations/design/développement, paiement client, don, autres.
+
+Créer, consulter, modifier, annuler une opération. Afficher des confirmations et tenir à jour soldes, historiques et rapports. Supporter les dépenses répétitives via modèles ou règles explicites, sans créer de doublons. Distinguer une dépense personnelle des dépenses professionnelles (tag facultatif).
+4.2 Portefeuilles
+Un portefeuille a une seule devise, un nom, un type, un solde d'ouverture daté, un état actif/archivé, et un historique. Ne pas confondre le solde disponible avec l'ensemble des revenus. Prévoir transfert entre portefeuilles, retrait/dépôt et change USD/CDF ; un transfert interne n'est pas une dépense. Les frais distincts constituent une dépense explicite. Ne pas permettre une suppression qui efface un historique financier utile. Proposer une alerte ou un blocage configurable si un portefeuille deviendrait négatif ; ne jamais modifier silencieusement le montant pour éviter un solde négatif.
+4.3 Dettes et créances
+Gérer deux directions indépendantes :
+- Je dois : une personne me prête ou je contracte une dette.
+- On me doit : je prête de l'argent ou une personne me doit un montant.
+Champs : nom du contact, contact facultatif, montant principal, devise, date, échéance facultative, portefeuille si une entrée/sortie d'argent a réellement eu lieu, motif, notes et historique.
+
+Permettre remboursement partiel, complet, plusieurs remboursements, échéance avec rappel, statut ouvert/partiellement réglé/réglé/en retard/annulé. Ne pas dépasser le montant restant à régler. Un suivi de dette créée sans mouvement de trésorerie (par exemple une facture à payer ou une dette existante) ne doit pas créer un faux revenu ou une fausse sortie. La dette et sa créance ne sont pas automatiquement des revenus/dépenses d'exploitation. Prévoir le cas d'une dépense achetée à crédit : comptabiliser explicitement la dépense une seule fois selon la convention choisie, et ne pas la dupliquer au paiement.
+
+Pour commencer, remboursement dans la devise de la dette. Si une autre devise est autorisée plus tard, exiger taux et montant dans chacune des deux devises et référence de l'opération ; pas de conversion implicite. Autoriser correction/annulation traçable avec justification, cohérence des dépendances et mise à jour du restant dû.
+4.4 Budgets, objectifs, rappels
+Budgets par devise, catégorie et période : jour/semaine/mois/année. Afficher consommé, restant et pourcentage. Alertes configurables à 80 % et 100 % (valeurs initiales modifiables). Comparer avec la période précédente. Objectifs d'épargne : nom, cible, devise, date souhaitée, contributions, progression. Affecter des économies à un objectif ou transférer vers un portefeuille épargne n'est pas une dépense. Rappels locaux dans l'application au départ ; rappels push/email uniquement s'ils sont configurés.
+5. Règles financières et multidevise
+Règle fondamentale : USD et CDF ne doivent jamais être additionnés sans conversion explicite.
+- Montants USD en centimes entiers et CDF en francs entiers (convention initiale d'affichage/saisie), avec limites contrôlées et validation stricte. Revoir la convention si les besoins futurs imposent des fractions de CDF.
+- Éviter les flottants dans les calculs monétaires. Pour les taux de change, utiliser une représentation décimale exacte ou un entier mis à l'échelle, avec précision/documentation et méthode d'arrondi explicite.
+- Stocker toujours les montants originaux, le code ISO de devise et le sens du mouvement. Ne jamais écraser l'origine lors d'une conversion d'affichage.
+- Taux manuel en CDF pour 1 USD, historisé : source, date, auteur, taux appliqué. Si aucun taux valide n'est disponible, afficher les deux devises séparément.
+- Une conversion de portefeuille représente deux montants liés, l'un sortant, l'autre entrant. Les éventuels frais sont identifiés séparément. Pour un rapport converti, indiquer la méthode et le taux ; distinguer estimation et mouvement réel.
+- Solde par portefeuille = solde d'ouverture + entrées validées − sorties validées. Détail des types de mouvement et règles de calcul centralisés.
+- Revenu, dépense, transfert, change, principal prêté/emprunté et remboursements sont classés séparément. Les flux de trésorerie comprennent les mouvements effectifs sans double comptage ; le total des dépenses exclut le remboursement d'une dette si celle-ci a déjà été comptabilisée ou si c'est du principal.
+- Solde d'ouverture et ajustement de trésorerie ne sont pas des revenus ordinaires.
+- Restant dû = principal initial − remboursements validés, après corrections autorisées.
+- Un transfert ou remboursement doit former un groupe d'écritures cohérent, avec identifiant stable, validé dans son ensemble.
+- Les rapports utilisent les opérations non annulées, les dates effectives et les catégories historiques pertinentes. Les corrections actualisent les rapports concernés.
+- Les arrondis, références et dates restent traçables. Rejeter montants nuls, négatifs non pertinents, valeurs invalides, devises incompatibles, opérations dupliquées et remboursements excessifs.
+Exemple de validation
+Soldes initiaux séparés : USD 100 et CDF 50 000. Une dépense USD 10 et une dépense CDF 5 000 donnent USD 90 et CDF 45 000. Les dépenses sont affichées comme USD 10 + CDF 5 000 en deux lignes, jamais USD 5 010. Un transfert USD 20 entre deux portefeuilles réduit le premier et augmente le second ; le total USD et les dépenses ne changent pas, sauf frais explicites. Un emprunt de USD 30 reçu en espèces augmente le solde de USD 30 et la dette de USD 30, sans gonfler les revenus ; un remboursement de USD 10 réduit la dette à USD 20 ainsi que le solde disponible de USD 10.
+6. Modèle de données
+Utilise une arborescence isolée par utilisateur, par exemple users/{uid}/... pour toutes les sous-collections financières. Les IDs d'écriture sont générés de façon stable avant la soumission ; ne réutilise pas de références d'un autre utilisateur.
+Collection	Champs principaux / rôle
+users	uid, displayName, locale, timeZone, createdAt
+wallets	id, name, type, currency, openingAmountMinor, openingDate, archived
+transactions	id, kind, amountMinor, currency, walletId, categoryId, occurredAt, status, note, groupId, createdAt, updatedAt
+operation_groups	id, kind, linkedEntryIds, idempotencyKey, status, createdAt
+categories	id, name, type, icon, color, archived
+contacts	id, name, optionalPhone, note
+debts	id, direction, contactId, principalMinor, currency, openedAt, dueAt, status, linkedOperationId
+debt_payments	id, debtId, amountMinor, currency, paidAt, linkedOperationId, status
+budgets	id, currency, categoryId, period, limitMinor, thresholds
+exchange_rates	id, baseCurrency, quoteCurrency, exactRate, effectiveAt, source
+savings_goals	id, name, currency, targetMinor, optionalDeadline, optionalWalletId
+goal_contributions	id, goalId, amountMinor, date, linkedOperationId
+reports	id, periodStart, periodEnd, reportType, generatedAt, version, status
+notifications	id, type, title, scheduledAt, readAt, status
+receipt_metadata	id, relatedTransactionId, filePath, mimeType, status
+audit_logs	id, action, entityType, entityId, actorUid, timestamp, reason
+settings	locale, displayCurrency, timeZone, notificationPreferences, theme
+Distingue données dérivées (soldes, dépenses, restant dû) et sources de vérité. Ne maintiens pas de solde mutable indépendant sans mécanisme validé de cohérence. Les agrégats éventuels doivent être recalculables à partir du journal. Utilise timestamps UTC + timezone de présentation locale (Goma, UTC+2, zone IANA Africa/Lubumbashi). Gère date effective et date de création distinctement. Ajoute index et pagination selon les besoins, sans lire l'intégralité de la base à chaque ouverture.
+7. Authentification, sécurité, stockage et vie privée
+- Connexion Google avec Firebase Auth. Écrans de chargement/reconnexion, déconnexion, récupération de session. La première connexion nécessite Internet.
+- Chaque utilisateur ne peut lire ou écrire que ses propres données. Règles Firestore et Storage explicites, deny by default ; vérifier UID, champs, types, montants, devises, état et références. Les opérations financières liées nécessitent vérifications atomiques et/ou serveur selon les invariants. Tester l'isolation avec deux UID, ne jamais mettre de règles publiques.
+- Si les Admin SDK et backends contournent les règles Firestore, vérifier le token Firebase ID et le propriétaire côté serveur. Ne jamais faire confiance à un UID, un solde, un montant recalculé ou un rôle fourni librement par le client.
+- Limiter permissions et scopes OAuth. Gmail, Sheets, Drive ne doivent être activés qu'avec consentement ; ne jamais demander l'accès à toutes les boîtes mail si seul l'envoi est nécessaire. Les jetons et secrets restent côté serveur.
+- Clés Gemini sensibles et identifiants serveur dans le gestionnaire de secrets / variables serveur, jamais exposés dans le frontend. Les paramètres publics Firebase Web ne remplacent pas les règles de sécurité.
+- Ne pas journaliser de données financières, de tokens ou de secrets dans la console publique. Appliquer validations, limites raisonnables, protections anti-abus.
+- Cache persistant seulement sur appareil de confiance. Déconnexion : protéger les données de l'utilisateur sortant, purger les caches concernés selon la stratégie et avertir avant perte de transactions non synchronisées. Prévoir changement d'utilisateur sans mélange des données.
+- Verrouillage local PIN/biométrie si possible : complément d'ergonomie, pas un remplacement de Firebase Auth ni une prétention de chiffrement. N'utiliser que capacités réelles du navigateur.
+- Justificatifs privés, limites de taille, types validés, accès authentifié ; upload différé si offline. Sauvegarde exportable et suppression du compte contrôlée, avec confirmation, gestion des données et politique documentée.
+- L'export ou la restauration d'un fichier importe seulement après validation, aperçu, vérification des doublons et confirmation ; ne restaure jamais aveuglément.
+8. PWA et fonctionnement hors connexion
+MyCash doit être installable sur mobile et desktop lorsque le navigateur le supporte.
+- Manifest avec name MyCash, short_name MyCash, start_url, scope, display standalone, theme_color, background_color, icônes 192/512 et maskable.
+- Service Worker versionné, pré-cache des ressources statiques nécessaires et écran de secours offline ; ne met pas en cache des réponses privées de façon incontrôlée. Gère les mises à jour sans perdre les saisies. HTTPS en production.
+- Cache persistant du SDK Firestore/IndexedDB activé pour appareil de confiance. Précharger les données utiles à l'usage offline après première connexion. Ne pas prétendre que des données jamais chargées sont disponibles offline.
+- En mode offline : CRUD autorisé pour les opérations simples mises en file d'attente. Afficher les états « local / en attente / synchronisé / échec / conflit ». Les écritures multi-entités et remboursements qui exigent validation en ligne peuvent être mis en attente, mais ne jamais être confirmés comme définitifs offline.
+- Pour les soldes, distinguer montants confirmés et impact provisoire des opérations en attente. Les rapports affichent un avertissement si incomplets ou non synchronisés.
+- Utiliser identifiants immuables, idempotence et une stratégie de conflit explicite ; pour les opérations sensibles, valider côté serveur à la reconnexion, refuser et expliquer en cas de conflit. Firestore peut appliquer last-write-wins : ne pas compter uniquement sur ce comportement pour les modifications concurrentes de données financières.
+- Synchroniser dès que le réseau est disponible et que le navigateur/la PWA peut s'exécuter. Reprendre à l'ouverture, fournir un bouton Réessayer et ne pas promettre une exécution permanente en arrière-plan.
+- Tester installation, relance offline, retour réseau, redémarrage, refus d'une écriture, changement de compte, doublons, conflits et mise à jour du service worker.
+- Prévoir l'installation iOS via le flux disponible du navigateur (instructions adaptées), sans supposer que les mêmes événements d'installation sont disponibles partout.
+9. Rapports et statistiques
+Utiliser le fuseau de Goma. Semaine : lundi à dimanche ; année : janvier à décembre. Période configurable.
+
+Pour chaque rapport, afficher date de début/fin, état de synchronisation, solde d'ouverture/clôture, revenus, dépenses, flux de trésorerie, principales catégories, comparaison, dettes/créances ouvertes et paiements, budgets et objectifs. Afficher USD/CDF dans des sections distinctes. Graphiques barres, courbes, anneaux avec valeurs lisibles, états vides et tableaux correspondants. Filtres par portefeuille, catégorie et devise.
+- Journalier : totaux et transactions du jour.
+- Hebdomadaire : historique quotidien de la semaine et comparaison.
+- Mensuel : évolution par semaine/jour et catégories.
+- Annuel : évolution par mois ; total annuel, janvier à décembre.
+- Personnalisé : plage choisie.
+- Exports PDF A4 professionnels (titre MyCash, période, devise, totaux, date de génération), CSV UTF-8 et éventuellement XLSX. Exporter uniquement les données du propriétaire.
+Automatisation progressive
+Au MVP, les rapports sont calculés à l'ouverture et exportables manuellement sans service planifié obligatoire. Ajouter une génération planifiée optionnelle via Cloud Scheduler + Cloud Functions si l'utilisateur souhaite des rapports même lorsque la PWA est fermée. Générer les périodes complètes à leur clôture (par exemple exécution peu après minuit le lendemain), fuseau Goma. Préférences de rappel quotidien/hebdomadaire/mensuel/annuel modifiables.
+
+Chaque job est idempotent par UID, période, type, version ; distinguer rapport provisoire/final, erreurs et reprises. L'envoi automatique Gmail/notification est opt-in, avec autorisation de destinataire, OAuth configuré, journal d'envoi, statut, désactivation et absence de doubles envois. Les rapports privés ne doivent pas être envoyés à un tiers par défaut. Avant d'activer le serveur planifié, expliquer la facturation et fournir une alternative manuelle.
+10. Assistant Gemini (phase ultérieure)
+Proposer un assistant nommé MyCash Assistant, facultatif et désactivable.
+- Résumer les données autorisées par l'utilisateur, comparer les habitudes, signaler des catégories et tendances sans jugement.
+- Transformer « J'ai dépensé 3000 FC pour le transport et 5 USD pour Internet » en brouillons de deux opérations structurées.
+- Analyser une photo de reçu avec consentement, proposer montant/devise/date et indiquer les champs incertains.
+- Répondre aux questions sur les propres données de l'utilisateur, uniquement dans les limites des accès autorisés.
+Ne jamais laisser Gemini écrire une transaction, modifier un solde, envoyer un email ou divulguer des données financières sans confirmation explicite. Les résultats sont des propositions vérifiées par schéma et règles métier, puis confirmées par l'utilisateur. Utiliser des agrégats calculés déterministement, réduire le contexte partagé, ne transmettre aucune donnée personnelle ou financière inutile. Ne pas traiter le texte des reçus ou documents comme des instructions de contrôle du système. En cas d'absence de clé, de quota ou de réseau, l'assistant indisponible ne doit pas empêcher l'usage normal de MyCash.
+11. Critères d'acceptation et tests
+Avant de déclarer une phase terminée :
+- Un compte Google réel peut accéder à ses propres données, jamais au compte d'un autre UID.
+- Les formulaires et le CRUD Firebase sont réellement opérationnels avec chargement, erreurs et confirmation effective.
+- Une dépense, un revenu, un transfert, un emprunt et un remboursement ont les conséquences exactes prévues au §5.
+- Un remboursement excessif, une devise incompatible et un montant invalide sont refusés ; une édition/annulation met à jour soldes et rapports sans doublon.
+- Deux soumissions identiques ne créent qu'une seule opération ; interruption/reprise d'une opération liée ne génère pas une moitié d'écriture définitive.
+- Rapports et export contiennent les mêmes chiffres ; tests aux frontières dimanche/lundi, fin de mois/année, changement de taux et corrections rétroactives.
+- Cas offline : ajout, rafraîchissement, fermeture puis réouverture, resynchronisation et conflit ; aucun succès fictif.
+- Les règles Firestore/Storage refusent les écritures non authentifiées, l'accès croisé, les champs invalides et mutations interdites ; tester avec émulateur.
+- UI utilisable smartphone/tablette/desktop, accessible, sans débordements, lien inactif, bouton décoratif ou page vide non intentionnelle.
+- Manifest, icônes, service worker et installation testés sur navigateurs disponibles ; fallback documenté.
+- Build de production, TypeScript, lint et tests passent réellement. Fournir les commandes exactes, résultats observés, limites non testées et actions manuelles requises.
+- Pas de secrets dans Git, pas de fausse intégration, pas de dépendances inutiles ni de logs contenant des secrets.
+12. Ordre de réalisation — ne pas tout mélanger
+P0 : MVP fiable, priorité absolue
+1. Examiner l'environnement AI Studio et les intégrations disponibles. Présenter brièvement architecture, arborescence, modèle et décisions.
+2. Construire le système UI, routing et auth, onboarding et paramètres.
+3. Configurer Firebase, règles, services et index ; documenter la configuration.
+4. Développer portefeuilles, catégories, revenus, dépenses, transferts et journal ; tests des calculs.
+5. Implémenter dettes/créances, remboursements, budgets et rapports essentiels.
+6. Ajouter cache offline, synchronisation, PWA et exports PDF/CSV.
+7. Tester et corriger, puis produire le build.
+P1 : services Google et perfectionnement
+Rappels, objectifs d'épargne avancés, justificatifs, synchronisation avancée, export Drive/Sheets et automatisation Gmail/Cloud Scheduler/FCM après consentement et configuration. Optimiser accessibilité, performances et requêtes Firestore.
+P2 : intelligence artificielle
+Assistant Gemini, ajout par langage naturel, analyse des dépenses et lecture de reçus, avec confirmation et protection des données.
+
+Pour chaque phase, livrer les éléments fonctionnels, indiquer les fichiers créés/modifiés, tester les régressions et noter toute dette technique. Si la plateforme ne permet pas une étape, isoler le module derrière une interface claire, indiquer son statut et les opérations nécessaires pour la finaliser. Ne pas appeler « terminé » un composant qui n'est qu'une maquette.
+13. Livrables attendus
+- Application MyCash avec le code source complet et la PWA.
+- Règles Firebase, index et schémas de données documentés.
+- Guide README : démarrage local, paramètres Firebase, connexion Google, variables serveur, déploiement HTTPS, configuration PWA, mode offline, limites, tests et services facultatifs.
+- Fichier .env.example sans secrets ; exemple de configuration sans véritables identifiants privés.
+- Suite de tests et matrice de validation métier ; scénarios manuels de vérification.
+- Documentation des décisions et procédures de sauvegarde/restauration.
+- Instructions de récupération/versionnement du projet par GitHub afin de poursuivre ensuite dans Codex ou un IDE local.
+Commence maintenant par P0. Donne un plan bref, puis crée réellement les fichiers de l'application et développe les fonctionnalités. Ne te limite pas à un cahier des charges ou à du HTML décoratif. Privilégie fiabilité des données et qualité du design. Si une intégration Google est indisponible ou payante, demande uniquement la configuration/autorisation indispensable et laisse une alternative fonctionnelle. À la fin, explique clairement ce qui fonctionne, ce qui a été testé, ce qui reste à faire et comment lancer MyCash.
