@@ -1,9 +1,22 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatDateFr, formatPeriodLabel } from '../domain/dates.ts';
-import { getTransactionKindLabel } from '../domain/ledger.ts';
+import { getTransactionKindLabel, getWalletDisplayName } from '../domain/ledger.ts';
 import { formatMoney, formatRateScaled } from '../domain/money.ts';
 import { Category, FinancialReport, Wallet } from '../domain/types.ts';
+
+function addPdfPageFooters(doc: jsPDF, label: string): void {
+  const totalPages = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFontSize(8);
+  doc.setTextColor(116, 119, 126);
+  for (let i = 1; i <= totalPages; i += 1) {
+    doc.setPage(i);
+    doc.text(label, 14, pageHeight - 7);
+    doc.text(`Page ${i} / ${totalPages}`, pageWidth - 14, pageHeight - 7, { align: 'right' });
+  }
+}
 
 function escapeCsvCell(value: string | number): string {
   const s = String(value ?? '');
@@ -39,7 +52,7 @@ export function exportTransactionsCsv(
     getTransactionKindLabel(tx.kind),
     tx.currency === 'USD' ? (tx.amountMinor / 100).toFixed(2) : String(tx.amountMinor),
     tx.currency,
-    wMap.get(tx.walletId) ?? tx.walletId,
+    getWalletDisplayName(tx.walletId, wMap, 'Portefeuille supprimé'),
     cMap.get(tx.categoryId) ?? '',
     tx.scope === 'business' ? 'Professionnel' : 'Personnel',
     tx.status === 'confirmed' ? 'Confirmée' : 'Annulée',
@@ -126,13 +139,12 @@ export function exportReportPdf(
 
   const txBody = report.transactions
     .filter((tx) => tx.status === 'confirmed')
-    .slice(0, 60)
     .map((tx) => [
       tx.effectiveDate,
       getTransactionKindLabel(tx.kind),
-      wMap.get(tx.walletId) ?? '-',
+      getWalletDisplayName(tx.walletId, wMap, 'Portefeuille supprimé'),
       cMap.get(tx.categoryId) ?? '-',
-      tx.note.slice(0, 32),
+      tx.note.slice(0, 42),
       formatMoney(tx.amountMinor, tx.currency),
     ]);
 
@@ -146,5 +158,85 @@ export function exportReportPdf(
     });
   }
 
+  addPdfPageFooters(doc, `MyCash — Rapport ${periodLabel}`);
   doc.save(`mycash-rapport-${report.periodStart}-${report.periodEnd}.pdf`);
+}
+
+export function exportTransactionsPdf(
+  report: FinancialReport,
+  wallets: Wallet[],
+  categories: Category[],
+  ownerName: string
+): void {
+  const wMap = new Map(wallets.map((w) => [w.id, w.name]));
+  const cMap = new Map(categories.map((c) => [c.id, c.name]));
+  const periodLabel = formatPeriodLabel(report.periodKind, report.periodStart, report.periodEnd);
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  doc.setFillColor(15, 41, 66);
+  doc.rect(0, 0, 297, 30, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(18);
+  doc.setFont('helvetica', 'bold');
+  doc.text('MyCash — Journal détaillé des transactions', 14, 13);
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Période : ${periodLabel}  ·  Titulaire : ${ownerName}`, 14, 21);
+  doc.text(
+    `Généré le ${formatDateFr(report.generatedAt.slice(0, 10))}  ·  Africa/Lubumbashi (UTC+2)`,
+    14,
+    26
+  );
+
+  const confirmedCount = report.transactions.filter((tx) => tx.status === 'confirmed').length;
+  const cancelledCount = report.transactions.length - confirmedCount;
+
+  doc.setTextColor(27, 28, 30);
+  doc.setFontSize(9);
+  doc.text(
+    `${report.transactions.length} opération(s) (${confirmedCount} confirmée(s), ${cancelledCount} annulée(s))  ·  Revenus : ${formatMoney(
+      report.income.USD,
+      'USD'
+    )} / ${formatMoney(report.income.CDF, 'CDF')}  ·  Dépenses : ${formatMoney(
+      report.expense.USD,
+      'USD'
+    )} / ${formatMoney(report.expense.CDF, 'CDF')}`,
+    14,
+    38
+  );
+
+  const body = report.transactions.map((tx) => [
+    formatDateFr(tx.effectiveDate),
+    getTransactionKindLabel(tx.kind),
+    getWalletDisplayName(tx.walletId, wMap, 'Portefeuille supprimé'),
+    cMap.get(tx.categoryId) ?? '-',
+    tx.scope === 'business' ? 'Pro' : 'Perso',
+    tx.status === 'confirmed' ? 'Confirmée' : 'Annulée',
+    tx.reference || '-',
+    tx.note || '-',
+    formatMoney(tx.amountMinor, tx.currency),
+  ]);
+
+  autoTable(doc, {
+    startY: 43,
+    head: [['Date', 'Type', 'Portefeuille', 'Catégorie', 'Périmètre', 'Statut', 'Référence', 'Note', 'Montant']],
+    body: body.length > 0 ? body : [['-', '-', '-', '-', '-', '-', '-', 'Aucune transaction sur la période', '-']],
+    headStyles: { fillColor: [27, 122, 94], fontSize: 8.5 },
+    styles: { fontSize: 8, cellPadding: 2.3, overflow: 'linebreak' },
+    columnStyles: {
+      7: { cellWidth: 55 },
+      8: { halign: 'right', fontStyle: 'bold' },
+    },
+    didParseCell: (hookData) => {
+      if (hookData.section === 'body' && hookData.row.raw && Array.isArray(hookData.row.raw)) {
+        if (hookData.row.raw[5] === 'Annulée') {
+          hookData.cell.styles.textColor = [130, 130, 130];
+        }
+      }
+    },
+  });
+
+  addPdfPageFooters(doc, `MyCash — Transactions ${periodLabel}`);
+  doc.save(`mycash-transactions-${report.periodStart}-${report.periodEnd}.pdf`);
 }

@@ -110,8 +110,8 @@ export const OnboardingFlow: React.FC<Props> = ({ uid, initialName, onComplete }
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9FB] dark:bg-[#121315] py-8 px-4 flex items-start justify-center">
-      <Card className="w-full max-w-2xl p-6 md:p-8 space-y-6">
+    <div className="min-h-[100dvh] bg-[#FAF9FB] dark:bg-[#121315] py-6 sm:py-8 pb-safe pt-safe px-3 sm:px-4 flex items-start justify-center mc-page-shell">
+      <Card className="w-full max-w-2xl p-4 sm:p-6 md:p-8 space-y-6">
         <div>
           <p className="text-xs font-semibold text-[#1B7A5E] dark:text-[#81D7B6]">
             Première configuration

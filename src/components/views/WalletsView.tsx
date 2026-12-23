@@ -200,9 +200,9 @@ export const WalletsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-full">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <Button variant="emerald" size="sm" onClick={() => setModalOpen(true)}>
             <Plus className="w-4 h-4" />
             Nouveau portefeuille
@@ -234,11 +234,11 @@ export const WalletsView: React.FC<Props> = ({
           />
         </Card>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mc-stagger">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 mc-stagger min-w-0">
           {visible.map(({ wallet, confirmedMinor, pendingDeltaMinor, inflowsMinor, outflowsMinor }) => (
             <Card
               key={wallet.id}
-              className={`p-5 flex flex-col justify-between gap-4 ${
+              className={`p-4 sm:p-5 mc-card-pad flex flex-col justify-between gap-4 min-w-0 ${
                 wallet.archived ? 'opacity-80 border-dashed' : ''
               }`}
             >
@@ -306,22 +306,22 @@ export const WalletsView: React.FC<Props> = ({
                 )}
               </div>
 
-              <div className="pt-3 border-t border-[#EFEDF0] dark:border-[#292A2C] grid grid-cols-3 gap-2 text-[11px] tabular-nums">
-                <div>
-                  <span className="text-[#74777E] block">Ouverture</span>
-                  <span className="font-mono font-medium">
+              <div className="pt-3 border-t border-[#EFEDF0] dark:border-[#292A2C] grid grid-cols-3 gap-2 text-[11px] tabular-nums min-w-0">
+                <div className="min-w-0">
+                  <span className="text-[#74777E] block truncate">Ouverture</span>
+                  <span className="font-mono font-medium block truncate">
                     {formatMoney(wallet.openingAmountMinor, wallet.currency, { compact: true })}
                   </span>
                 </div>
-                <div>
-                  <span className="text-[#74777E] block">Entrées</span>
-                  <span className="font-mono font-medium text-[#1B7A5E] dark:text-[#81D7B6]">
+                <div className="min-w-0">
+                  <span className="text-[#74777E] block truncate">Entrées</span>
+                  <span className="font-mono font-medium text-[#1B7A5E] dark:text-[#81D7B6] block truncate">
                     {formatMoney(inflowsMinor, wallet.currency, { compact: true })}
                   </span>
                 </div>
-                <div>
-                  <span className="text-[#74777E] block">Sorties</span>
-                  <span className="font-mono font-medium text-[#BA1A1A] dark:text-[#FFB4AB]">
+                <div className="min-w-0">
+                  <span className="text-[#74777E] block truncate">Sorties</span>
+                  <span className="font-mono font-medium text-[#BA1A1A] dark:text-[#FFB4AB] block truncate">
                     {formatMoney(outflowsMinor, wallet.currency, { compact: true })}
                   </span>
                 </div>

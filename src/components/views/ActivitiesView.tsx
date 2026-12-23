@@ -77,10 +77,9 @@ export const ActivitiesView: React.FC<Props> = ({
   const wMap = useMemo(() => new Map(wallets.map((w) => [w.id, w.name])), [wallets]);
   const cMap = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
-  const filtered = useMemo(() => {
+  const filteredWithoutCurrency = useMemo(() => {
     const q = search.trim().toLowerCase();
     return transactions.filter((tx) => {
-      if (currencyFilter !== 'ALL' && tx.currency !== currencyFilter) return false;
       if (walletFilter && tx.walletId !== walletFilter) return false;
       if (categoryFilter && tx.categoryId !== categoryFilter) return false;
       if (statusFilter !== 'ALL' && tx.status !== statusFilter) return false;
@@ -98,7 +97,25 @@ export const ActivitiesView: React.FC<Props> = ({
       }
       return true;
     });
-  }, [transactions, currencyFilter, walletFilter, categoryFilter, statusFilter, search, wMap, cMap]);
+  }, [transactions, walletFilter, categoryFilter, statusFilter, search, wMap, cMap]);
+
+  const currencyCounts = useMemo(() => {
+    let usd = 0;
+    let cdf = 0;
+    for (const tx of filteredWithoutCurrency) {
+      if (tx.currency === 'USD') usd += 1;
+      else if (tx.currency === 'CDF') cdf += 1;
+    }
+    return { ALL: filteredWithoutCurrency.length, USD: usd, CDF: cdf };
+  }, [filteredWithoutCurrency]);
+
+  const filtered = useMemo(
+    () =>
+      currencyFilter === 'ALL'
+        ? filteredWithoutCurrency
+        : filteredWithoutCurrency.filter((tx) => tx.currency === currencyFilter),
+    [filteredWithoutCurrency, currencyFilter]
+  );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -157,9 +174,59 @@ export const ActivitiesView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-4">
-      <Card className="p-4">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+    <div className="space-y-4 w-full min-w-0 max-w-full">
+      {/* Quick USD / CDF segmented filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div
+          role="group"
+          aria-label="Filtrer par devise"
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F5F3F5] dark:bg-[#1B1C1E] border border-[#C3C6CE]/50 dark:border-[#43474D]/60 max-w-full overflow-x-auto no-scrollbar"
+        >
+          {(
+            [
+              { id: 'ALL', label: 'Toutes' },
+              { id: 'USD', label: 'USD' },
+              { id: 'CDF', label: 'CDF' },
+            ] as const
+          ).map(({ id, label }) => {
+            const active = currencyFilter === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setCurrencyFilter(id);
+                  setPage(1);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer mc-press ${
+                  active
+                    ? 'bg-[#0F2942] text-white dark:bg-[#B0C9E8] dark:text-[#0F2942] shadow-xs'
+                    : 'text-[#43474D] dark:text-[#C3C6CE] hover:bg-white/70 dark:hover:bg-[#292A2C]'
+                }`}
+              >
+                <span>{label}</span>
+                <span
+                  className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md ${
+                    active
+                      ? 'bg-white/18 text-white dark:bg-[#0F2942]/15 dark:text-[#0F2942]'
+                      : 'bg-[#E3E2E4]/70 dark:bg-[#292A2C] text-[#43474D] dark:text-[#C3C6CE]'
+                  }`}
+                >
+                  {currencyCounts[id]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-xs text-[#74777E] dark:text-[#8D9198] tabular-nums">
+          {filtered.length} opération{filtered.length > 1 ? 's' : ''}
+          {currencyFilter !== 'ALL' ? ` en ${currencyFilter}` : ''}
+        </span>
+      </div>
+
+      <Card className="p-3.5 sm:p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 min-w-0">
           <div className="lg:col-span-2 relative">
             <Search className="w-4 h-4 text-[#74777E] absolute left-3 top-1/2 -translate-y-1/2" />
             <Input
@@ -172,17 +239,6 @@ export const ActivitiesView: React.FC<Props> = ({
               }}
             />
           </div>
-          <Select
-            value={currencyFilter}
-            onChange={(e) => {
-              setCurrencyFilter(e.target.value as 'ALL' | CurrencyCode);
-              setPage(1);
-            }}
-          >
-            <option value="ALL">Toutes devises</option>
-            <option value="USD">USD uniquement</option>
-            <option value="CDF">CDF uniquement</option>
-          </Select>
           <Select
             value={walletFilter}
             onChange={(e) => {
@@ -214,7 +270,7 @@ export const ActivitiesView: React.FC<Props> = ({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#74777E] dark:text-[#8D9198]">
           <span>{filtered.length} opération(s) trouvée(s)</span>
           <Select
-            className="w-auto min-h-[34px] py-1 text-xs"
+            className="w-full sm:w-auto min-h-[38px] sm:min-h-[34px] py-1 text-xs"
             value={categoryFilter}
             onChange={(e) => {
               setCategoryFilter(e.target.value);
@@ -240,7 +296,7 @@ export const ActivitiesView: React.FC<Props> = ({
         ) : (
           <>
             {/* Mobile Flutter-style ListTile view (zero horizontal scroll) */}
-            <ul className="md:hidden divide-y divide-[#EFEDF0] dark:divide-[#292A2C] mc-stagger">
+            <ul className="md:hidden divide-y divide-[#EFEDF0] dark:divide-[#292A2C] mc-list-stagger">
               {paged.map((tx) => {
                 const isIn = getCashflowSign(tx.kind) === 1;
                 const isCancelled = tx.status === 'cancelled';
@@ -255,8 +311,8 @@ export const ActivitiesView: React.FC<Props> = ({
                       isCancelled ? 'opacity-55' : ''
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <span
                           className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                             isIn
@@ -270,7 +326,7 @@ export const ActivitiesView: React.FC<Props> = ({
                             <ArrowUpRight className="w-4 h-4" />
                           )}
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p
                             className={`text-sm font-semibold truncate text-[#1B1C1E] dark:text-[#E3E2E4] ${
                               isCancelled ? 'line-through' : ''
@@ -278,11 +334,11 @@ export const ActivitiesView: React.FC<Props> = ({
                           >
                             {tx.note || cMap.get(tx.categoryId) || getTransactionKindLabel(tx.kind)}
                           </p>
-                          <p className="text-xs text-[#74777E] dark:text-[#8D9198] mt-0.5">
+                          <p className="text-xs text-[#74777E] dark:text-[#8D9198] mt-0.5 break-words">
                             {formatDateFr(tx.effectiveDate)} · {formatGomaTime(tx.occurredAt)} ·{' '}
                             {getWalletDisplayName(tx.walletId, wMap)}
                           </p>
-                          <p className="text-[11px] text-[#74777E] dark:text-[#8D9198] mt-0.5">
+                          <p className="text-[11px] text-[#74777E] dark:text-[#8D9198] mt-0.5 break-words">
                             {getTransactionKindLabel(tx.kind)}
                             {cMap.get(tx.categoryId) ? ` · ${cMap.get(tx.categoryId)}` : ''}
                             {tx.scope === 'business' ? ' · Pro' : ''}
@@ -292,7 +348,7 @@ export const ActivitiesView: React.FC<Props> = ({
                         </div>
                       </div>
                       <span
-                        className={`text-sm font-mono font-bold tabular-nums whitespace-nowrap shrink-0 ${
+                        className={`text-xs sm:text-sm font-mono font-bold tabular-nums whitespace-nowrap shrink-0 ${
                           isCancelled
                             ? 'line-through text-[#74777E]'
                             : isIn
@@ -306,7 +362,7 @@ export const ActivitiesView: React.FC<Props> = ({
                       </span>
                     </div>
                     {!isCancelled && (
-                      <div className="flex items-center justify-end gap-2 pl-12">
+                      <div className="flex flex-wrap items-center justify-end gap-2 pl-0 sm:pl-11">
                         {canEdit && (
                           <button
                             type="button"
@@ -456,7 +512,7 @@ export const ActivitiesView: React.FC<Props> = ({
         )}
 
         {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-[#EFEDF0] dark:border-[#292A2C] flex items-center justify-between text-xs">
+          <div className="px-4 py-3 border-t border-[#EFEDF0] dark:border-[#292A2C] flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="tabular-nums text-[#74777E]">
               Page {page} / {totalPages}
             </span>

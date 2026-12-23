@@ -565,8 +565,8 @@ export const QuickAddModal: React.FC<Props> = ({
       maxWidthClass="max-w-xl"
       dismissDisabled={busy || aiLoading}
     >
-      <div className="space-y-4">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F5F3F5] dark:bg-[#121315] overflow-x-auto no-scrollbar snap-x">
+      <div className="space-y-4 w-full min-w-0 max-w-full">
+        <div className="w-full max-w-full min-w-0 flex items-center gap-1 p-1 rounded-xl bg-[#F5F3F5] dark:bg-[#121315] overflow-x-auto no-scrollbar snap-x">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -762,7 +762,7 @@ export const QuickAddModal: React.FC<Props> = ({
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
               <Button variant="secondary" onClick={onClose} disabled={busy}>
                 Annuler
               </Button>
@@ -908,7 +908,7 @@ export const QuickAddModal: React.FC<Props> = ({
 
             {error && <p className="text-sm text-[#BA1A1A] dark:text-[#FFB4AB]" role="alert">{error}</p>}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={onClose} disabled={busy}>
                 Annuler
               </Button>
@@ -1112,7 +1112,7 @@ export const QuickAddModal: React.FC<Props> = ({
 
             {error && <p className="text-sm text-[#BA1A1A] dark:text-[#FFB4AB]" role="alert">{error}</p>}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={onClose} disabled={busy}>
                 Annuler
               </Button>
@@ -1231,7 +1231,7 @@ export const QuickAddModal: React.FC<Props> = ({
 
                 {error && <p className="text-sm text-[#BA1A1A] dark:text-[#FFB4AB]" role="alert">{error}</p>}
 
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                   <Button variant="secondary" onClick={onClose} disabled={busy}>
                     Annuler
                   </Button>
@@ -1302,9 +1302,9 @@ export const QuickAddModal: React.FC<Props> = ({
                 {aiDrafts.map((d, i) => (
                   <div
                     key={i}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F5F3F5] dark:bg-[#121315]"
+                    className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F5F3F5] dark:bg-[#121315] min-w-0"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold tabular-nums">
                         {d.kind === 'income' ? '+' : '−'} {d.amountText} {d.currency} · {d.suggestedCategoryName}
                       </p>
@@ -1325,9 +1325,9 @@ export const QuickAddModal: React.FC<Props> = ({
             )}
 
             {receiptResult && (
-              <div className="p-4 rounded-xl bg-[#F5F3F5] dark:bg-[#121315] space-y-2 border-t border-[#EFEDF0] dark:border-[#292A2C]">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
+              <div className="p-4 rounded-xl bg-[#F5F3F5] dark:bg-[#121315] space-y-2 border-t border-[#EFEDF0] dark:border-[#292A2C] min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-3 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold tabular-nums">
                       {receiptResult.amountText} {receiptResult.currency} — {receiptResult.merchant || 'Reçu'}
                     </p>

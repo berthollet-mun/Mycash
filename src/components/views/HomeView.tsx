@@ -7,15 +7,8 @@ import {
   AlertTriangle,
   Wallet as WalletIcon,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Trend30DaysChart } from '../charts/Trend30DaysChart.tsx';
+import { AnimatedMoney } from '../ui/AnimatedNumber.tsx';
 import { formatDateFr, getPeriodRange, todayGomaDateKey } from '../../domain/dates.ts';
 import {
   computeBudgetSummaries,
@@ -151,23 +144,6 @@ export const HomeView: React.FC<Props> = ({
     return { currency: 'CDF' as const, totalMinor: totalCdf };
   }, [confirmedTotals, latestRate, displayCurrencyMode]);
 
-  const chartData = useMemo(
-    () =>
-      monthReport.series
-        .filter((p) =>
-          chartCurrency === 'USD'
-            ? p.incomeUSD > 0 || p.expenseUSD > 0
-            : p.incomeCDF > 0 || p.expenseCDF > 0
-        )
-        .slice(-14)
-        .map((p) => ({
-          label: p.label,
-          Revenus: chartCurrency === 'USD' ? p.incomeUSD / 100 : p.incomeCDF,
-          Dépenses: chartCurrency === 'USD' ? p.expenseUSD / 100 : p.expenseCDF,
-        })),
-    [monthReport.series, chartCurrency]
-  );
-
   const applyTemplate = async (tpl: RecurringTemplate) => {
     try {
       await runWithLoading(`Enregistrement de « ${tpl.title} »…`, () =>
@@ -189,33 +165,33 @@ export const HomeView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0 max-w-full">
       {/* Primary separated currency balances */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mc-stagger">
-        <Card className="p-5 bg-[#0F2942] dark:bg-[#0F2942] text-white border-[#0F2942]">
-          <p className="text-xs font-medium text-[#D1E4FF]">Solde disponible · USD</p>
-          <p className="text-2xl md:text-3xl font-bold font-mono tabular-nums mt-2 tracking-tight">
-            {formatMoney(confirmedTotals.USD, 'USD')}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mc-stagger min-w-0">
+        <Card variant="navy" className="p-4 sm:p-5 mc-card-pad mc-hero-shimmer">
+          <p className="text-xs font-semibold text-[#D1E4FF]">Solde disponible · USD</p>
+          <p className="mc-kpi-value font-bold font-mono tabular-nums mt-2 tracking-tight text-white">
+            <AnimatedMoney valueMinor={confirmedTotals.USD} currency="USD" />
           </p>
           {pendingTotals.USD !== 0 && (
             <p className="text-xs text-[#F0BF5C] mt-1 tabular-nums">
               Impact en attente : {formatMoney(pendingTotals.USD, 'USD', { signed: true })}
             </p>
           )}
-          <p className="text-xs text-[#D1E4FF]/80 mt-3 tabular-nums">
+          <p className="text-xs text-[#D1E4FF]/90 mt-3 tabular-nums">
             Revenus mois : {formatMoney(monthReport.income.USD, 'USD')}
           </p>
-          <p className="text-[11px] text-[#D1E4FF]/65 mt-1">
+          <p className="text-[11px] text-[#D1E4FF]/75 mt-1 leading-snug">
             Porte-monnaie réel · inchangé sans retrait ou ajout explicite
           </p>
         </Card>
 
-        <Card className="p-5">
+        <Card className="p-4 sm:p-5 mc-card-pad">
           <p className="text-xs font-medium text-[#43474D] dark:text-[#C3C6CE]">
             Solde disponible · CDF
           </p>
-          <p className="text-2xl md:text-3xl font-bold font-mono tabular-nums mt-2 text-[#0F2942] dark:text-white tracking-tight">
-            {formatMoney(confirmedTotals.CDF, 'CDF')}
+          <p className="mc-kpi-value font-bold font-mono tabular-nums mt-2 text-[#0F2942] dark:text-white tracking-tight">
+            <AnimatedMoney valueMinor={confirmedTotals.CDF} currency="CDF" />
           </p>
           {pendingTotals.CDF !== 0 && (
             <p className="text-xs text-[#7B5900] dark:text-[#F0BF5C] mt-1 tabular-nums">
@@ -225,21 +201,21 @@ export const HomeView: React.FC<Props> = ({
           <p className="text-xs text-[#43474D] dark:text-[#C3C6CE] mt-3 tabular-nums">
             Revenus mois : {formatMoney(monthReport.income.CDF, 'CDF')}
           </p>
-          <p className="text-[11px] text-[#74777E] dark:text-[#8D9198] mt-1">
+          <p className="text-[11px] text-[#74777E] dark:text-[#8D9198] mt-1 leading-snug">
             Porte-monnaie réel · inchangé sans retrait ou ajout explicite
           </p>
         </Card>
 
-        <Card className="p-5">
+        <Card className="p-4 sm:p-5 mc-card-pad">
           <p className="text-xs font-medium text-[#43474D] dark:text-[#C3C6CE]">
             Dépenses du mois
           </p>
           <div className="mt-2 space-y-1">
             <p className="text-lg font-bold font-mono tabular-nums text-[#BA1A1A] dark:text-[#FFB4AB]">
-              {formatMoney(monthReport.expense.USD, 'USD')}
+              <AnimatedMoney valueMinor={monthReport.expense.USD} currency="USD" />
             </p>
             <p className="text-lg font-bold font-mono tabular-nums text-[#BA1A1A] dark:text-[#FFB4AB]">
-              {formatMoney(monthReport.expense.CDF, 'CDF')}
+              <AnimatedMoney valueMinor={monthReport.expense.CDF} currency="CDF" />
             </p>
           </div>
           <p className="text-xs text-[#74777E] dark:text-[#8D9198] mt-2">
@@ -293,7 +269,7 @@ export const HomeView: React.FC<Props> = ({
       )}
 
       {alertBudgets.length > 0 && (
-        <Card className="p-4 bg-[#FFEFD6]/70 dark:bg-[#8A6400]/25 border-[#C89B3C]/50">
+        <Card variant="amber" className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 text-sm text-[#261900] dark:text-[#FFE9C6]">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#7B5900] dark:text-[#F0BF5C]" />
@@ -310,7 +286,7 @@ export const HomeView: React.FC<Props> = ({
       )}
 
       {/* Quick actions row — Flutter-style horizontal snap strip on mobile */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x flex-nowrap sm:flex-wrap pb-0.5">
+      <div className="w-full max-w-full min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar snap-x flex-nowrap sm:flex-wrap pb-0.5">
         <Button variant="emerald" size="sm" onClick={() => onQuickAdd('expense')} className="snap-start">
           <Plus className="w-4 h-4" />
           Dépense
@@ -318,87 +294,36 @@ export const HomeView: React.FC<Props> = ({
         <Button variant="secondary" size="sm" onClick={() => onQuickAdd('income')} className="snap-start">
           Revenu
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => onQuickAdd('transfer')}>
+        <Button variant="secondary" size="sm" onClick={() => onQuickAdd('transfer')} className="snap-start">
           Transfert / Change
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => onQuickAdd('debt')}>
+        <Button variant="secondary" size="sm" onClick={() => onQuickAdd('debt')} className="snap-start">
           Dette / Créance
         </Button>
-        <Button variant="secondary" size="sm" onClick={() => onQuickAdd('repayment')}>
+        <Button variant="secondary" size="sm" onClick={() => onQuickAdd('repayment')} className="snap-start">
           Remboursement
         </Button>
       </div>
 
-      {/* Main split: Chart + Recent Activities */}
-      <div className="grid lg:grid-cols-12 gap-6 items-stretch">
-        <Card className="lg:col-span-7 p-5 flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-base font-bold text-[#0F2942] dark:text-white">
-                Flux mensuels par devise
-              </h2>
-              <p className="text-xs text-[#43474D] dark:text-[#C3C6CE]">
-                Revenus et dépenses d’exploitation · devises séparées
-              </p>
-            </div>
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F3F5] dark:bg-[#121315]">
-              {(['USD', 'CDF'] as const).map((cur) => (
-                <button
-                  key={cur}
-                  type="button"
-                  onClick={() => setChartCurrency(cur)}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md cursor-pointer ${
-                    chartCurrency === cur
-                      ? 'bg-white dark:bg-[#292A2C] text-[#0F2942] dark:text-white shadow-xs'
-                      : 'text-[#43474D] dark:text-[#C3C6CE]'
-                  }`}
-                >
-                  {cur}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {chartData.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center">
-              <EmptyState
-                title={`Aucun flux ${chartCurrency} ce mois`}
-                description="Enregistrez votre première opération pour visualiser vos revenus et dépenses."
-                actionLabel="Ajouter une opération"
-                onAction={() => onQuickAdd('expense')}
-              />
-            </div>
-          ) : (
-            <div className="h-[260px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E3E2E4" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#74777E' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#74777E' }} width={52} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: '1px solid #C3C6CE',
-                      fontSize: 12,
-                    }}
-                  />
-                  <Bar dataKey="Revenus" fill="#1B7A5E" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Dépenses" fill="#BA1A1A" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+      {/* Main split: 30-day Line Chart + Recent Activities */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch min-w-0">
+        <Card className="lg:col-span-7 p-4 sm:p-5 mc-card-pad flex flex-col min-w-0 overflow-hidden">
+          <Trend30DaysChart
+            transactions={transactions}
+            currency={chartCurrency}
+            onCurrencyChange={setChartCurrency}
+          />
         </Card>
 
-        <Card className="lg:col-span-5 p-5 flex flex-col">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="text-base font-bold text-[#0F2942] dark:text-white">
+        <Card className="lg:col-span-5 p-4 sm:p-5 mc-card-pad flex flex-col min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 mb-3 min-w-0">
+            <h2 className="text-base font-bold text-[#0F2942] dark:text-white truncate">
               Derniers mouvements
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('activities')}
-              className="text-xs font-semibold text-[#1B7A5E] dark:text-[#81D7B6] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#1B7A5E] dark:text-[#81D7B6] hover:underline cursor-pointer shrink-0 whitespace-nowrap"
             >
               Tout voir
             </button>
@@ -411,18 +336,18 @@ export const HomeView: React.FC<Props> = ({
               icon={<WalletIcon className="w-5 h-5" />}
             />
           ) : (
-            <ul className="divide-y divide-[#EFEDF0] dark:divide-[#292A2C] flex-1 mc-stagger">
+            <ul className="divide-y divide-[#EFEDF0] dark:divide-[#292A2C] flex-1 mc-list-stagger min-w-0">
               {recentTxs.map((tx) => {
                 const isIn = getCashflowSign(tx.kind) === 1;
                 const isPending = pendingTxIds.has(tx.id);
                 return (
                   <li
                     key={tx.id}
-                    className={`py-3 flex items-center justify-between gap-3 transition-opacity duration-150 ${
+                    className={`py-3 flex items-center justify-between gap-2.5 min-w-0 transition-opacity duration-150 ${
                       tx.status === 'cancelled' ? 'opacity-50 line-through' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <div
                         className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                           isIn
@@ -436,7 +361,7 @@ export const HomeView: React.FC<Props> = ({
                           <ArrowUpRight className="w-4 h-4" />
                         )}
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate text-[#1B1C1E] dark:text-[#E3E2E4]">
                           {tx.note || cMap.get(tx.categoryId) || getTransactionKindLabel(tx.kind)}
                         </p>
@@ -447,7 +372,7 @@ export const HomeView: React.FC<Props> = ({
                       </div>
                     </div>
                     <span
-                      className={`text-sm font-mono font-semibold tabular-nums whitespace-nowrap ${
+                      className={`text-xs sm:text-sm font-mono font-semibold tabular-nums whitespace-nowrap shrink-0 ${
                         isIn
                           ? 'text-[#1B7A5E] dark:text-[#81D7B6]'
                           : 'text-[#BA1A1A] dark:text-[#FFB4AB]'

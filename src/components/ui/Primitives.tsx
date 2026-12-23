@@ -3,16 +3,32 @@ import { Download, Loader2, Smartphone, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus.ts';
 import { usePWAInstall } from '../../hooks/usePWAInstall.ts';
 
+export type CardVariant = 'default' | 'navy' | 'amber' | 'emerald';
+
 export const Card: React.FC<{
   children: React.ReactNode;
   className?: string;
-}> = ({ children, className = '' }) => (
-  <div
-    className={`rounded-2xl bg-white dark:bg-[#1B1C1E] border border-[#C3C6CE]/60 dark:border-[#43474D]/80 mc-card-interactive ${className}`}
-  >
-    {children}
-  </div>
-);
+  variant?: CardVariant;
+}> = ({ children, className = '', variant = 'default' }) => {
+  const variantStyles: Record<CardVariant, string> = {
+    default:
+      'bg-white dark:bg-[#1B1C1E] border-[#C3C6CE]/60 dark:border-[#43474D]/80',
+    navy:
+      'bg-[#0F2942] dark:bg-[#0F2942] border-[#0F2942] dark:border-[#1E456B] text-white shadow-sm',
+    amber:
+      'bg-[#FFEFD6] dark:bg-[#8A6400]/25 border-[#C89B3C]/60 dark:border-[#C89B3C]/40',
+    emerald:
+      'bg-[#EAF6F1] dark:bg-[#002E21]/55 border-[#1B7A5E]/35 dark:border-[#81D7B6]/30',
+  };
+
+  return (
+    <div
+      className={`min-w-0 max-w-full rounded-2xl border mc-card-interactive ${variantStyles[variant]} ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'emerald' | 'secondary' | 'danger' | 'ghost';
@@ -175,7 +191,7 @@ export const ConfirmModal: React.FC<{
     <div className="space-y-4">
       <p className="text-sm text-[#43474D] dark:text-[#C3C6CE] leading-relaxed">{description}</p>
       {children}
-      <div className="flex items-center justify-end gap-2 pt-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onClose} disabled={busy}>
           Annuler
         </Button>
@@ -194,18 +210,18 @@ export const EmptyState: React.FC<{
   onAction?: () => void;
   icon?: React.ReactNode;
 }> = ({ title, description, actionLabel, onAction, icon }) => (
-  <div className="py-10 px-4 text-center flex flex-col items-center gap-3 mc-fade-in">
+  <div className="w-full min-w-0 py-8 sm:py-10 px-3 sm:px-4 text-center flex flex-col items-center gap-3 mc-fade-in">
     {icon && (
-      <div className="w-11 h-11 rounded-xl bg-[#F5F3F5] dark:bg-[#292A2C] flex items-center justify-center text-[#43474D] dark:text-[#C3C6CE]">
+      <div className="w-11 h-11 rounded-xl bg-[#F5F3F5] dark:bg-[#292A2C] flex items-center justify-center text-[#43474D] dark:text-[#C3C6CE] shrink-0">
         {icon}
       </div>
     )}
-    <div className="space-y-1 max-w-sm">
-      <h3 className="text-base font-semibold text-[#0F2942] dark:text-[#E3E2E4]">{title}</h3>
-      <p className="text-sm text-[#43474D] dark:text-[#C3C6CE]">{description}</p>
+    <div className="space-y-1 w-full max-w-sm min-w-0">
+      <h3 className="text-base font-semibold text-[#0F2942] dark:text-[#E3E2E4] break-words">{title}</h3>
+      <p className="text-sm text-[#43474D] dark:text-[#C3C6CE] break-words">{description}</p>
     </div>
     {actionLabel && onAction && (
-      <Button variant="emerald" size="sm" onClick={onAction} className="mt-1">
+      <Button variant="emerald" size="sm" onClick={onAction} className="mt-1 max-w-full whitespace-normal text-center">
         {actionLabel}
       </Button>
     )}

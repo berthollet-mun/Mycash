@@ -218,22 +218,22 @@ export const SettingsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-5 sm:space-y-6 w-full max-w-4xl min-w-0">
       {/* Profile & Preferences */}
-      <Card className="p-5 space-y-4">
+      <Card className="p-4 sm:p-5 mc-card-pad space-y-4">
         <h2 className="text-base font-bold text-[#0F2942] dark:text-white">
           Profil et préférences
         </h2>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
+          <div className="min-w-0">
             <FieldLabel>Prénom / pseudonyme</FieldLabel>
-            <div className="flex gap-2">
-              <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={80} />
-              <Button variant="primary" size="sm" onClick={handleSaveName}>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={80} className="min-w-0" />
+              <Button variant="primary" size="sm" onClick={handleSaveName} className="w-full sm:w-auto">
                 Sauver
               </Button>
             </div>
-            <p className="text-xs text-[#74777E] mt-1">Compte : {userEmail}</p>
+            <p className="text-xs text-[#74777E] mt-1 break-all">Compte : {userEmail}</p>
           </div>
           <div>
             <FieldLabel>Thème d’affichage</FieldLabel>
@@ -316,7 +316,7 @@ export const SettingsView: React.FC<Props> = ({
             Historisé et utilisé uniquement pour vos conversions explicites ou estimations indicatives.
           </p>
         </div>
-        <form onSubmit={handleAddRate} className="grid sm:grid-cols-4 gap-2.5 items-end">
+        <form onSubmit={handleAddRate} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
           <div>
             <FieldLabel>Taux (CDF)</FieldLabel>
             <Input inputMode="decimal" className="tabular-nums" placeholder="Ex. 2850" value={rateInput} onChange={(e) => setRateInput(e.target.value)} required />
@@ -344,12 +344,12 @@ export const SettingsView: React.FC<Props> = ({
       </Card>
 
       {/* Categories & Recurring templates */}
-      <div className="grid md:grid-cols-2 gap-4">
-        <Card className="p-5 space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
+        <Card className="p-4 sm:p-5 mc-card-pad space-y-3 min-w-0">
           <h2 className="text-base font-bold text-[#0F2942] dark:text-white">Catégories personnalisées</h2>
-          <form onSubmit={handleAddCategory} className="flex gap-2">
-            <Input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="Nouvelle catégorie" maxLength={80} />
-            <Select value={catType} onChange={(e) => setCatType(e.target.value as CategoryType)} className="w-28">
+          <form onSubmit={handleAddCategory} className="flex flex-wrap sm:flex-nowrap gap-2">
+            <Input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="Nouvelle catégorie" maxLength={80} className="flex-1 min-w-[140px]" />
+            <Select value={catType} onChange={(e) => setCatType(e.target.value as CategoryType)} className="w-28 shrink-0">
               <option value="expense">Dép.</option>
               <option value="income">Rev.</option>
             </Select>
@@ -360,14 +360,14 @@ export const SettingsView: React.FC<Props> = ({
           <p className="text-xs text-[#74777E]">{categories.filter((c) => !c.archived).length} catégories actives.</p>
         </Card>
 
-        <Card className="p-5 space-y-3">
+        <Card className="p-4 sm:p-5 mc-card-pad space-y-3 min-w-0">
           <h2 className="text-base font-bold text-[#0F2942] dark:text-white">Modèles récurrents</h2>
           <form onSubmit={handleAddRecurring} className="space-y-2">
-            <div className="flex gap-2">
-              <Input value={recTitle} onChange={(e) => setRecTitle(e.target.value)} placeholder="Ex. Loyer, Internet" maxLength={80} />
-              <Input inputMode="decimal" className="w-28 tabular-nums" value={recAmount} onChange={(e) => setRecAmount(e.target.value)} placeholder="Montant" />
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Input value={recTitle} onChange={(e) => setRecTitle(e.target.value)} placeholder="Ex. Loyer, Internet" maxLength={80} className="min-w-0" />
+              <Input inputMode="decimal" className="w-full sm:w-28 tabular-nums shrink-0" value={recAmount} onChange={(e) => setRecAmount(e.target.value)} placeholder="Montant" />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <Select
                 value={recWalletId || wallets[0]?.id || ''}
                 onChange={(e) => {
@@ -375,20 +375,21 @@ export const SettingsView: React.FC<Props> = ({
                   const w = wallets.find((x) => x.id === e.target.value);
                   if (w) setRecCur(w.currency);
                 }}
+                className="min-w-0"
               >
                 {wallets.filter((w) => !w.archived).map((w) => (
                   <option key={w.id} value={w.id}>{w.name} ({w.currency})</option>
                 ))}
               </Select>
-              <Button type="submit" variant="secondary" size="sm">
+              <Button type="submit" variant="secondary" size="sm" className="w-full sm:w-auto">
                 <Plus className="w-4 h-4" /> Ajouter ({recCur})
               </Button>
             </div>
           </form>
           <ul className="divide-y divide-[#EFEDF0] dark:divide-[#292A2C] text-xs">
             {recurringTemplates.map((t) => (
-              <li key={t.id} className="py-1.5 flex items-center justify-between gap-2 tabular-nums">
-                <span>{t.title} · {formatMoney(t.amountMinor, t.currency)}</span>
+              <li key={t.id} className="py-1.5 flex items-center justify-between gap-2 tabular-nums min-w-0">
+                <span className="truncate">{t.title} · {formatMoney(t.amountMinor, t.currency)}</span>
                 <button
                   type="button"
                   onClick={() => handleDeleteRecurring(t.id)}

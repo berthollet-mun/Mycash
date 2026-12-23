@@ -304,7 +304,7 @@ export const BudgetsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8 w-full min-w-0 max-w-full">
       {/* Budgets section */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -331,7 +331,7 @@ export const BudgetsView: React.FC<Props> = ({
             />
           </Card>
         ) : (
-          <div className="grid md:grid-cols-2 gap-4 mc-stagger">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 mc-stagger min-w-0">
             {budgetSummaries.map((s) => {
               const barColor =
                 s.alertLevel === 'critical'
@@ -346,10 +346,10 @@ export const BudgetsView: React.FC<Props> = ({
                   ? 'Seuil d’alerte atteint'
                   : 'Sous contrôle';
               return (
-                <Card key={s.budget.id} className="p-5 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-bold text-[#0F2942] dark:text-white">
+                <Card key={s.budget.id} className="p-4 sm:p-5 mc-card-pad space-y-3 min-w-0">
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold text-[#0F2942] dark:text-white truncate">
                         {s.budget.name}
                       </h3>
                       <p className="text-xs text-[#74777E] dark:text-[#8D9198]">
@@ -440,12 +440,12 @@ export const BudgetsView: React.FC<Props> = ({
             />
           </Card>
         ) : (
-          <div className="grid md:grid-cols-2 gap-4 mc-stagger">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 mc-stagger min-w-0">
             {goalSummaries.map((g) => (
-              <Card key={g.goal.id} className="p-5 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-bold text-[#0F2942] dark:text-white">
+              <Card key={g.goal.id} className="p-4 sm:p-5 mc-card-pad space-y-3 min-w-0">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-base font-bold text-[#0F2942] dark:text-white truncate">
                       {g.goal.name}
                     </h3>
                     <p className="text-xs text-[#74777E] dark:text-[#8D9198]">
@@ -482,7 +482,7 @@ export const BudgetsView: React.FC<Props> = ({
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
                   <span>
                     Épargné :{' '}
                     <strong className="font-mono">

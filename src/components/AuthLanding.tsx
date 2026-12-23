@@ -10,16 +10,25 @@ interface Props {
 
 export const AuthLanding: React.FC<Props> = ({ onSignIn, isSigningIn, notice }) => {
   return (
-    <div className="min-h-[100dvh] bg-[#FAF9FB] dark:bg-[#121315] text-[#1B1C1E] dark:text-[#E3E2E4] flex flex-col">
-      <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 mc-fade-in">
+    <div className="relative min-h-[100dvh] bg-[#FAF9FB] dark:bg-[#121315] text-[#1B1C1E] dark:text-[#E3E2E4] flex flex-col mc-page-shell overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-28 -right-24 w-72 h-72 rounded-full bg-[#1B7A5E]/10 dark:bg-[#81D7B6]/10 blur-3xl mc-ambient-orb"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-10 -left-28 w-80 h-80 rounded-full bg-[#0F2942]/8 dark:bg-[#B0C9E8]/10 blur-3xl mc-ambient-orb"
+        style={{ animationDelay: '-5.5s' }}
+      />
+      <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-5 pt-safe flex items-center justify-between gap-3 mc-fade-in">
         <span className="font-display text-xl font-bold tracking-tight text-[#0F2942] dark:text-white whitespace-nowrap shrink-0">
           MyCash
         </span>
         <PWAInstallButton compact />
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 md:py-16 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-        <section className="lg:col-span-7 space-y-5 sm:space-y-6 mc-stagger">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 md:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center min-w-0">
+        <section className="lg:col-span-7 space-y-5 sm:space-y-6 mc-stagger min-w-0">
           <p className="text-sm font-semibold text-[#1B7A5E] dark:text-[#81D7B6]">
             Gestion financière personnelle · USD &amp; CDF
           </p>
@@ -80,17 +89,17 @@ export const AuthLanding: React.FC<Props> = ({ onSignIn, isSigningIn, notice }) 
           </p>
         </section>
 
-        <aside className="lg:col-span-5 mc-view-enter">
-          <div className="rounded-3xl bg-[#0F2942] dark:bg-[#1B1C1E] border border-[#183C5E] dark:border-[#43474D] p-6 sm:p-7 md:p-8 text-white space-y-5 sm:space-y-6 shadow-sm mc-card-interactive">
+        <aside className="lg:col-span-5 mc-view-enter min-w-0">
+          <div className="rounded-3xl bg-[#0F2942] dark:bg-[#1B1C1E] border border-[#183C5E] dark:border-[#43474D] p-6 sm:p-7 md:p-8 text-white space-y-5 sm:space-y-6 shadow-md mc-card-interactive mc-hero-shimmer">
             <div>
               <h2 className="text-lg sm:text-xl font-semibold text-white">Principes de rigueur</h2>
               <p className="text-sm text-[#D1E4FF] mt-1">
                 Conçu pour les réalités quotidiennes à Goma (fuseau Africa/Lubumbashi, UTC+2).
               </p>
             </div>
-            <ul className="space-y-4 mc-stagger">
+            <ul className="space-y-4 mc-list-stagger">
               <li className="flex items-start gap-3">
-                <Wallet className="w-5 h-5 text-[#F0BF5C] shrink-0 mt-0.5" />
+                <Wallet className="w-5 h-5 text-[#F0BF5C] shrink-0 mt-0.5 mc-float" />
                 <div>
                   <div className="text-sm font-semibold">Zéro mélange de devises</div>
                   <p className="text-xs text-[#D1E4FF]/90 mt-0.5">

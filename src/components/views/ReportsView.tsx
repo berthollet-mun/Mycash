@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   FileSpreadsheet,
+  FileText,
   Mail,
   MessageSquare,
   Sparkles,
@@ -12,14 +13,12 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import { ExpenseBreakdownChart } from '../charts/ExpenseBreakdownChart.tsx';
 import {
   formatPeriodLabel,
   getPeriodRange,
@@ -39,7 +38,11 @@ import {
   Wallet,
 } from '../../domain/types.ts';
 import { askAssistantSummary } from '../../services/ai.ts';
-import { exportReportPdf, exportTransactionsCsv } from '../../services/exports.ts';
+import {
+  exportReportPdf,
+  exportTransactionsCsv,
+  exportTransactionsPdf,
+} from '../../services/exports.ts';
 import {
   ChatAppNotConfiguredError,
   ChatSpace,
@@ -165,8 +168,41 @@ export const ReportsView: React.FC<Props> = ({
     Dépenses: chartCurrency === 'USD' ? p.expenseUSD / 100 : p.expenseCDF,
   }));
 
+  const pieReport = useMemo(
+    () =>
+      categoryFilterId
+        ? generateFinancialReport({
+            periodKind,
+            periodStart: range.start,
+            periodEnd: range.end,
+            wallets,
+            transactions,
+            categories,
+            debts,
+            debtPayments,
+            exchangeRates,
+            pendingTransactionIds: pendingTxIds,
+            walletFilterId,
+          })
+        : report,
+    [
+      categoryFilterId,
+      periodKind,
+      range,
+      wallets,
+      transactions,
+      categories,
+      debts,
+      debtPayments,
+      exchangeRates,
+      pendingTxIds,
+      walletFilterId,
+      report,
+    ]
+  );
+
   const pieData =
-    chartCurrency === 'USD' ? report.expenseByCategoryUSD : report.expenseByCategoryCDF;
+    chartCurrency === 'USD' ? pieReport.expenseByCategoryUSD : pieReport.expenseByCategoryCDF;
 
   const handleSendGmail = async () => {
     setSendingGmail(true);
@@ -269,10 +305,17 @@ export const ReportsView: React.FC<Props> = ({
   };
 
   const handleExportPdf = async () => {
-    await runWithLoading('Préparation du PDF A4…', async () => {
+    await runWithLoading('Préparation du rapport PDF A4…', async () => {
       exportReportPdf(report, wallets, categories, ownerName);
     });
     onToast('Rapport PDF exporté.');
+  };
+
+  const handleExportTransactionsPdf = async () => {
+    await runWithLoading('Préparation du PDF des transactions…', async () => {
+      exportTransactionsPdf(report, wallets, categories, ownerName);
+    });
+    onToast('Journal des transactions exporté en PDF.');
   };
 
   const handleExportCsv = async () => {
@@ -283,11 +326,11 @@ export const ReportsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5 w-full min-w-0 max-w-full">
       {/* Period & filters */}
-      <Card className="p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F5F3F5] dark:bg-[#121315]">
+      <Card className="p-3.5 sm:p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F5F3F5] dark:bg-[#121315] max-w-full overflow-x-auto no-scrollbar">
             {(
               [
                 ['day', 'Jour'],
@@ -313,37 +356,37 @@ export const ReportsView: React.FC<Props> = ({
           </div>
 
           {periodKind !== 'custom' ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto min-w-0">
               <button
                 type="button"
                 aria-label="Période précédente"
                 onClick={() => setAnchor(shiftPeriodAnchor(periodKind, anchor, -1))}
-                className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg border border-[#C3C6CE] dark:border-[#43474D] cursor-pointer"
+                className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg border border-[#C3C6CE] dark:border-[#43474D] cursor-pointer shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-sm font-semibold min-w-[140px] text-center capitalize">
+              <span className="text-sm font-semibold flex-1 sm:flex-none sm:min-w-[140px] text-center capitalize truncate">
                 {periodLabel}
               </span>
               <button
                 type="button"
                 aria-label="Période suivante"
                 onClick={() => setAnchor(shiftPeriodAnchor(periodKind, anchor, 1))}
-                className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg border border-[#C3C6CE] dark:border-[#43474D] cursor-pointer"
+                className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg border border-[#C3C6CE] dark:border-[#43474D] cursor-pointer shrink-0"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <Input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="w-auto min-h-[38px]" />
-              <span className="text-xs">à</span>
-              <Input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="w-auto min-h-[38px]" />
+            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              <Input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="w-full sm:w-auto min-h-[38px]" />
+              <span className="text-xs text-center">à</span>
+              <Input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="w-full sm:w-auto min-h-[38px]" />
             </div>
           )}
         </div>
 
-        <div className="grid sm:grid-cols-3 gap-3 items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center min-w-0">
           <Select value={walletFilterId} onChange={(e) => setWalletFilterId(e.target.value)}>
             <option value="">Tous les portefeuilles</option>
             {wallets.map((w) => (
@@ -370,7 +413,11 @@ export const ReportsView: React.FC<Props> = ({
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" size="sm" onClick={handleExportPdf}>
           <Download className="w-4 h-4" />
-          Exporter PDF A4
+          Rapport PDF
+        </Button>
+        <Button variant="secondary" size="sm" onClick={handleExportTransactionsPdf}>
+          <FileText className="w-4 h-4" />
+          Transactions PDF
         </Button>
         <Button variant="secondary" size="sm" onClick={handleExportCsv}>
           <FileSpreadsheet className="w-4 h-4" />
@@ -393,7 +440,7 @@ export const ReportsView: React.FC<Props> = ({
       </div>
 
       {aiText && (
-        <Card className="p-4 bg-[#EAF6F1] dark:bg-[#002E21]/50 border-[#1B7A5E]/30">
+        <Card variant="emerald" className="p-4">
           <p className="text-xs font-semibold text-[#00513C] dark:text-[#81D7B6] mb-1">
             Observation MyCash Assistant (calculs officiels ci-dessous)
           </p>
@@ -475,15 +522,15 @@ export const ReportsView: React.FC<Props> = ({
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-7 p-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
+        <Card className="lg:col-span-7 p-4 sm:p-5 mc-card-pad min-w-0 overflow-hidden">
           <h3 className="text-sm font-bold text-[#0F2942] dark:text-white mb-4">
             Évolution revenus vs dépenses ({chartCurrency})
           </h3>
           {barData.length === 0 ? (
             <EmptyState title="Aucune donnée sur cette période" description="Ajoutez des opérations pour voir le graphique." />
           ) : (
-            <div className="h-[260px]">
+            <div className="h-[260px] w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={barData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E3E2E4" vertical={false} />
@@ -498,41 +545,13 @@ export const ReportsView: React.FC<Props> = ({
           )}
         </Card>
 
-        <Card className="lg:col-span-5 p-5">
-          <h3 className="text-sm font-bold text-[#0F2942] dark:text-white mb-4">
-            Répartition des dépenses ({chartCurrency})
-          </h3>
-          {pieData.length === 0 ? (
-            <EmptyState title="Aucune dépense" description={`Pas de dépense ${chartCurrency} sur la période.`} />
-          ) : (
-            <div className="space-y-3">
-              <div className="h-[180px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={pieData} dataKey="amountMinor" nameKey="categoryName" innerRadius={48} outerRadius={78}>
-                      {pieData.map((entry, idx) => (
-                        <Cell key={idx} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(val) => formatMoney(Number(val), chartCurrency)} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <ul className="space-y-1.5 text-xs tabular-nums">
-                {pieData.slice(0, 6).map((item) => (
-                  <li key={item.categoryId} className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 truncate">
-                      <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: item.color }} />
-                      <span className="truncate">{item.categoryName}</span>
-                    </span>
-                    <span className="font-mono font-medium whitespace-nowrap">
-                      {formatMoney(item.amountMinor, chartCurrency)} ({item.sharePct} %)
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+        <Card className="lg:col-span-5 p-4 sm:p-5 mc-card-pad min-w-0 overflow-hidden">
+          <ExpenseBreakdownChart
+            items={pieData}
+            currency={chartCurrency}
+            selectedCategoryId={categoryFilterId}
+            onSelectCategory={setCategoryFilterId}
+          />
         </Card>
       </div>
 

@@ -198,9 +198,9 @@ export const DebtsView: React.FC<Props> = ({
   const activeWallets = wallets.filter((w) => !w.archived);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 w-full min-w-0 max-w-full">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F5F3F5] dark:bg-[#1B1C1E]">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F5F3F5] dark:bg-[#1B1C1E] max-w-full overflow-x-auto no-scrollbar">
           {(
             [
               ['ALL', 'Tous'],
@@ -253,13 +253,13 @@ export const DebtsView: React.FC<Props> = ({
           />
         </Card>
       ) : (
-        <div className="grid md:grid-cols-2 gap-4 mc-stagger">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 mc-stagger min-w-0">
           {filtered.map((s) => {
             const { debt, remainingMinor, paidMinor, displayStatus, payments } = s;
             const isOverdue = displayStatus === 'overdue';
             const canRepay = debt.status === 'confirmed' && remainingMinor > 0;
             return (
-              <Card key={debt.id} className={`p-5 space-y-3 ${debt.status === 'cancelled' ? 'opacity-60' : ''}`}>
+              <Card key={debt.id} className={`p-4 sm:p-5 mc-card-pad space-y-3 min-w-0 ${debt.status === 'cancelled' ? 'opacity-60' : ''}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-[#43474D] dark:text-[#C3C6CE]">

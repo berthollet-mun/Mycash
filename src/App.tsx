@@ -366,9 +366,9 @@ export default function App() {
   const secondaryMobileViews: AppView[] = ['wallets', 'debts', 'budgets'];
 
   return (
-    <div className="min-h-screen bg-[#FAF9FB] dark:bg-[#121315] text-[#1B1C1E] dark:text-[#E3E2E4] flex">
+    <div className="min-h-[100dvh] bg-[#FAF9FB] dark:bg-[#121315] text-[#1B1C1E] dark:text-[#E3E2E4] flex mc-page-shell">
       {/* Desktop persistent sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-[248px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-white dark:bg-[#1B1C1E] border-r border-[#EFEDF0] dark:border-[#292A2C]">
+      <aside className="hidden lg:flex lg:flex-col lg:w-[248px] lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] bg-white dark:bg-[#1B1C1E] border-r border-[#EFEDF0] dark:border-[#292A2C]">
         <div className="px-6 py-5 flex items-center justify-between border-b border-[#EFEDF0] dark:border-[#292A2C]">
           <span className="font-display text-xl font-bold tracking-tight text-[#0F2942] dark:text-white whitespace-nowrap shrink-0">
             MyCash
@@ -436,18 +436,18 @@ export default function App() {
       </aside>
 
       {/* Main area */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 w-full flex flex-col">
         {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-[#FAF9FB]/92 dark:bg-[#121315]/92 backdrop-blur-md border-b border-[#EFEDF0] dark:border-[#292A2C]">
-          <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="lg:hidden font-display text-lg font-bold tracking-tight text-[#0F2942] dark:text-white whitespace-nowrap shrink-0">
+        <header className="sticky top-0 z-30 w-full max-w-full bg-[#FAF9FB]/95 dark:bg-[#121315]/95 backdrop-blur-md border-b border-[#EFEDF0] dark:border-[#292A2C] mc-pwa-header">
+          <div className="px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              <span className="lg:hidden font-display text-base sm:text-lg font-bold tracking-tight text-[#0F2942] dark:text-white whitespace-nowrap shrink-0">
                 MyCash
               </span>
-              <span className="lg:hidden text-[#C3C6CE] dark:text-[#43474D]" aria-hidden="true">
+              <span className="lg:hidden text-[#C3C6CE] dark:text-[#43474D] shrink-0" aria-hidden="true">
                 /
               </span>
-              <h1 className="text-base sm:text-xl font-bold text-[#0F2942] dark:text-white truncate">
+              <h1 className="text-sm sm:text-xl font-bold text-[#0F2942] dark:text-white truncate min-w-0">
                 {VIEW_TITLES[activeView]}
               </h1>
             </div>
@@ -480,7 +480,7 @@ export default function App() {
           </div>
 
           {/* Mobile quick switcher for secondary sections (Flutter-style horizontal chip strip) */}
-          <div className="lg:hidden px-4 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar snap-x">
+          <div className="lg:hidden w-full max-w-full min-w-0 px-3 sm:px-6 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar snap-x">
             {secondaryMobileViews.map((id) => {
               const item = NAV_ITEMS.find((n) => n.id === id)!;
               const ItemIcon = item.icon;
@@ -490,7 +490,8 @@ export default function App() {
                   key={id}
                   type="button"
                   onClick={() => navigateTo(id)}
-                  className={`snap-start inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer mc-press ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`snap-start inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer mc-press ${
                     active
                       ? 'bg-[#0F2942] text-white dark:bg-[#B0C9E8] dark:text-[#19324B] shadow-xs'
                       : 'bg-white dark:bg-[#1B1C1E] border border-[#C3C6CE]/60 dark:border-[#43474D] text-[#43474D] dark:text-[#C3C6CE]'
@@ -505,8 +506,8 @@ export default function App() {
         </header>
 
         {/* View content */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">
-          <div key={activeView} className="mc-view-enter">
+        <main className="flex-1 mc-main-container">
+          <div key={activeView} className="mc-view-enter min-w-0 w-full max-w-full">
           {activeView === 'home' && (
             <HomeView
               uid={user.uid}
@@ -611,10 +612,10 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile bottom navigation (Flutter Material 3 NavigationBar style) */}
+      {/* Mobile bottom navigation (strict 5-column fit on every phone width) */}
       <nav
         aria-label="Navigation mobile"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#1B1C1E]/95 backdrop-blur-md border-t border-[#EFEDF0] dark:border-[#292A2C] grid grid-cols-5 items-center px-1 pt-1.5 pb-safe shadow-[0_-4px_20px_rgba(15,41,66,0.06)]"
+        className="mc-bottom-nav lg:hidden bg-white/97 dark:bg-[#1B1C1E]/97 backdrop-blur-md border-t border-[#E3E2E4] dark:border-[#292A2C] shadow-[0_-4px_20px_rgba(15,41,66,0.08)]"
       >
         {(
           [
@@ -628,23 +629,30 @@ export default function App() {
               key={id}
               type="button"
               onClick={() => navigateTo(id)}
-              className="flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer mc-press"
+              aria-current={active ? 'page' : undefined}
+              className="mc-bottom-nav-item relative cursor-pointer mc-press"
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="mc-nav-indicator absolute -top-[6px] left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full bg-[#0F2942] dark:bg-[#B0C9E8]"
+                />
+              )}
               <span
-                className={`w-12 h-7 rounded-full flex items-center justify-center transition-all duration-200 ${
+                className={`mc-bottom-nav-pill rounded-full flex items-center justify-center transition-all duration-200 shrink-0 ${
                   active
-                    ? 'bg-[#E9F1FF] text-[#0F2942] dark:bg-[#0F2942] dark:text-[#D1E4FF]'
-                    : 'text-[#74777E] dark:text-[#8D9198]'
+                    ? 'mc-pill-active bg-[#0F2942] text-white dark:bg-[#B0C9E8] dark:text-[#0F2942] shadow-xs'
+                    : 'text-[#61656C] dark:text-[#9CA0A8]'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px]" />
+                <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`} />
               </span>
               <span
-                className={
+                className={`mc-bottom-nav-label truncate max-w-full ${
                   active
-                    ? 'text-[#0F2942] dark:text-[#D1E4FF] font-semibold'
-                    : 'text-[#74777E] dark:text-[#8D9198]'
-                }
+                    ? 'text-[#0F2942] dark:text-[#D1E4FF] font-bold'
+                    : 'text-[#61656C] dark:text-[#9CA0A8] font-medium'
+                }`}
               >
                 {label}
               </span>
@@ -652,14 +660,14 @@ export default function App() {
           );
         })}
 
-        <div className="flex items-center justify-center">
+        <div className="flex items-center justify-center min-w-0">
           <button
             type="button"
             onClick={() => openQuickAdd('expense')}
             aria-label="Ajouter une opération"
-            className="w-12 h-12 rounded-2xl bg-[#1B7A5E] dark:bg-[#81D7B6] text-white dark:text-[#003829] flex items-center justify-center shadow-md cursor-pointer mc-press hover:scale-105"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#1B7A5E] dark:bg-[#81D7B6] text-white dark:text-[#003829] flex items-center justify-center shadow-md cursor-pointer mc-press mc-fab-pulse hover:scale-105 shrink-0"
           >
-            <Plus className="w-6 h-6" />
+            <Plus className="w-6 h-6 stroke-[2.4]" />
           </button>
         </div>
 
@@ -675,23 +683,30 @@ export default function App() {
               key={id}
               type="button"
               onClick={() => navigateTo(id)}
-              className="flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium cursor-pointer mc-press"
+              aria-current={active ? 'page' : undefined}
+              className="mc-bottom-nav-item relative cursor-pointer mc-press"
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="mc-nav-indicator absolute -top-[6px] left-1/2 -translate-x-1/2 w-6 h-[3px] rounded-full bg-[#0F2942] dark:bg-[#B0C9E8]"
+                />
+              )}
               <span
-                className={`w-12 h-7 rounded-full flex items-center justify-center transition-all duration-200 ${
+                className={`mc-bottom-nav-pill rounded-full flex items-center justify-center transition-all duration-200 shrink-0 ${
                   active
-                    ? 'bg-[#E9F1FF] text-[#0F2942] dark:bg-[#0F2942] dark:text-[#D1E4FF]'
-                    : 'text-[#74777E] dark:text-[#8D9198]'
+                    ? 'mc-pill-active bg-[#0F2942] text-white dark:bg-[#B0C9E8] dark:text-[#0F2942] shadow-xs'
+                    : 'text-[#61656C] dark:text-[#9CA0A8]'
                 }`}
               >
-                <Icon className="w-[18px] h-[18px]" />
+                <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`} />
               </span>
               <span
-                className={
+                className={`mc-bottom-nav-label truncate max-w-full ${
                   active
-                    ? 'text-[#0F2942] dark:text-[#D1E4FF] font-semibold'
-                    : 'text-[#74777E] dark:text-[#8D9198]'
-                }
+                    ? 'text-[#0F2942] dark:text-[#D1E4FF] font-bold'
+                    : 'text-[#61656C] dark:text-[#9CA0A8] font-medium'
+                }`}
               >
                 {label}
               </span>
